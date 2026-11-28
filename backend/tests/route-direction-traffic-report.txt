@@ -1,0 +1,6 @@
+TC53|PASS|Sự cố ở trạm phía trước làm chậm xe ngay trên đoạn đang chạy
+TC56|PASS|Xe dùng đúng hình học làn có mũi tên cùng chiều di chuyển
+TC65|PASS|Sự cố tại trạm phía trước làm chậm ngay mọi xe đang hướng đến trạm đó
+TC66|PASS|Sự cố được đánh dấu cho xe dừng/chưa khởi hành có trạm sự cố ở phía trước
+TC67|PASS|Sự cố A ảnh hưởng CX-01 và CX-10 đang hướng về A, không ảnh hưởng CX-09 đang ở A
+SUMMARY|67|0

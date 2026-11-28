@@ -1,0 +1,5 @@
+Map layout + two-way roads + combined navigation regression: 41/41 assertions PASS
+- Network roads rendered in grouped shadow/edge/surface passes.
+- Junction patches removed; no per-junction fill or circle remains.
+- Road surface and edge colors are uniform across all connected segments.
+- Lane dividers/arrows remain shortened before junction mouths.

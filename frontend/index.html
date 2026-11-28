@@ -1,0 +1,520 @@
+<!doctype html>
+<html lang="vi" data-theme="dark">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="theme-color" content="#0a0e17">
+  <title>Campus Bus · Trường Đại học A</title>
+  <script>
+    (function () {
+      try {
+        var saved = localStorage.getItem('campus-bus-theme');
+        var sys = window.matchMedia && window.matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark';
+        document.documentElement.setAttribute('data-theme', saved === 'light' || saved === 'dark' ? saved : sys);
+      } catch (e) {}
+    })();
+  </script>
+  <link rel="stylesheet" href="/css/tokens.css">
+  <link rel="stylesheet" href="/css/app.css">
+</head>
+<body>
+  <div class="workbench-shell">
+    <!-- Slim Command Header (Restored Split-Canvas Workbench, No Left Sidebar) -->
+    <header class="cmd-header">
+      <div class="cmd-brand">
+        <div class="brand-badge" aria-hidden="true">
+          <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M8 6v6"/><path d="M15 6v6"/><path d="M2 12h19.6"/><path d="M18 18h3s.5-1.7.8-2.8c.1-.4.2-.8.2-1.2 0-.4-.1-.8-.2-1.2l-1.4-5C20.1 6.8 19.1 6 18 6H4a2 2 0 0 0-2 2v10h3"/><circle cx="7" cy="18" r="2"/><path d="M9 18h5"/><circle cx="16" cy="18" r="2"/>
+          </svg>
+        </div>
+        <div>
+          <strong>Campus Bus</strong>
+          <small>Trường Đại học A</small>
+        </div>
+      </div>
+
+      <!-- Segmented Tabs with Animate UI Gliding MotionHighlight Pill -->
+      <nav class="ops-tabs" id="opsTabsBar" role="tablist" aria-label="Phân khu điều hành">
+        <button type="button" class="ops-tab active" role="tab" aria-selected="true" aria-controls="panel-fleet" data-ops-tab="fleet">
+          <span class="tab-dot" aria-hidden="true"></span>Đội xe &amp; Chuyến
+        </button>
+        <button type="button" class="ops-tab" role="tab" aria-selected="false" aria-controls="panel-campuses" data-ops-tab="campuses">
+          <span class="tab-dot" aria-hidden="true"></span>Cơ sở &amp; Hàng đợi
+        </button>
+        <button type="button" class="ops-tab" role="tab" aria-selected="false" aria-controls="panel-routes" data-ops-tab="routes">
+          <span class="tab-dot" aria-hidden="true"></span>Tuyến &amp; Sự cố
+        </button>
+        <button type="button" class="ops-tab" role="tab" aria-selected="false" aria-controls="panel-logs" data-ops-tab="logs">
+          <span class="tab-dot" aria-hidden="true"></span>Nhật ký điều phối
+          <b class="tab-count-badge" id="dispatchTabBadge">0</b>
+        </button>
+      </nav>
+
+      <div class="cmd-controls">
+        <div class="conn-chip ok" id="connectionBadge" role="status" aria-live="polite" title="Trạng thái kết nối backend">
+          <i aria-hidden="true"></i>
+          <span id="connectionText">Kết nối ổn định</span>
+        </div>
+
+        <button
+          type="button"
+          id="autoRunToggle"
+          class="autorun-switch is-on"
+          role="switch"
+          aria-checked="true"
+          title="Bật hoặc tắt tự động chạy mô phỏng ở backend"
+        >
+          <span class="switch-track" aria-hidden="true"><span class="switch-thumb"></span></span>
+          <span id="autoRunText">Tự động chạy: Bật</span>
+        </button>
+
+        <button
+          type="button"
+          id="stepSimBtn"
+          class="hdr-btn"
+          title="Tiến thêm 5 giây mô phỏng thực tế trên backend"
+        >
+          <span>⏭ +5s</span>
+        </button>
+
+        <button
+          type="button"
+          id="notifToggleBtn"
+          class="hdr-btn hdr-icon-btn is-active"
+          aria-pressed="true"
+          aria-label="Bật hoặc tạm dừng hiển thị thông báo bước mô phỏng"
+          title="Đang bật thông báo bước mô phỏng (bấm để tạm dừng)"
+        >
+          <svg class="notif-bell-svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/>
+            <path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/>
+            <line id="notifMuteSlash" x1="3" y1="3" x2="21" y2="21" hidden/>
+          </svg>
+          <b class="notif-corner-badge" id="notifQueueBadge" hidden>0</b>
+        </button>
+
+        <button
+          type="button"
+          id="themeToggle"
+          class="hdr-btn"
+          aria-pressed="false"
+          title="Chuyển đổi giao diện Sáng / Tối"
+        >
+          <span id="themeIcon" class="theme-icon" aria-hidden="true">☀</span>
+          <span id="themeLabel">Sáng</span>
+        </button>
+      </div>
+    </header>
+
+    <!-- Main Split Workbench -->
+    <div class="workbench-body">
+      <!-- Left Primary Column: Summary Strip + 3D Campus Map + Collapsible Dispatch Log -->
+      <section class="map-column" aria-label="Bản đồ và tổng quan vận hành">
+        <!-- Single Authoritative Summary Strip (Animated CountingNumber KPIs) -->
+        <div class="summary-strip" id="summaryStrip" aria-label="Tổng quan vận hành">
+          <div class="summary-item">
+            <span class="sum-label">Đội xe</span>
+            <strong id="summaryFleet">—</strong>
+            <span class="sum-sub" id="summaryFleetBreak">—</span>
+          </div>
+          <div class="summary-item">
+            <span class="sum-label">Mạng lưới</span>
+            <strong id="summaryNetwork">3 tuyến · 5 cơ sở</strong>
+            <span class="sum-sub" id="summaryRoads">— đoạn 2 chiều</span>
+          </div>
+          <div class="summary-item">
+            <span class="sum-label">Hành khách</span>
+            <strong id="summaryPassengers">—</strong>
+            <span class="sum-sub" id="summarySeats">— ghế trống</span>
+          </div>
+          <div class="summary-item">
+            <span class="sum-label">Sự cố kẹt xe</span>
+            <strong id="summaryTraffic">0</strong>
+            <span class="sum-sub" id="summaryTrafficState">Mạng thông thoáng</span>
+          </div>
+        </div>
+
+        <!-- Central 3D SVG Campus Map -->
+        <div class="map-stage" id="mapStage">
+          <svg id="campusMap" class="campus-map" viewBox="0 0 1300 700" role="img" aria-label="Bản đồ 5 cơ sở Trường Đại học A bố trí vòng kín, 3 tuyến và 5 xe buýt">
+            <defs>
+              <linearGradient id="terrainTop" x1="0" y1="0" x2="1" y2="1">
+                <stop offset="0" class="terrain-stop-0"/>
+                <stop offset="0.55" class="terrain-stop-1"/>
+                <stop offset="1" class="terrain-stop-2"/>
+              </linearGradient>
+              <linearGradient id="buildingRoof" x1="0" y1="0" x2="1" y2="1">
+                <stop offset="0" class="b-roof-0"/>
+                <stop offset="1" class="b-roof-1"/>
+              </linearGradient>
+              <linearGradient id="buildingLeft" x1="0" y1="0" x2="0" y2="1">
+                <stop offset="0" class="b-left-0"/>
+                <stop offset="1" class="b-left-1"/>
+              </linearGradient>
+              <linearGradient id="buildingRight" x1="0" y1="0" x2="1" y2="1">
+                <stop offset="0" class="b-right-0"/>
+                <stop offset="1" class="b-right-1"/>
+              </linearGradient>
+              <filter id="mapShadow" x="-40%" y="-40%" width="180%" height="190%"><feGaussianBlur stdDeviation="7"/></filter>
+              <filter id="busGlow" x="-100%" y="-100%" width="300%" height="300%"><feGaussianBlur stdDeviation="3" result="blur"/><feMerge><feMergeNode in="blur"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
+              <pattern id="mapGrid" width="42" height="42" patternUnits="userSpaceOnUse"><path d="M42 0H0V42" fill="none" class="grid-stroke" stroke-width="1"/></pattern>
+            </defs>
+            <g id="mapViewport">
+              <g id="mapTerrainLayer"></g>
+              <g id="mapCampusContent" transform="translate(125 90)">
+                <g id="mapTreesLayer"></g>
+                <g id="mapBuildingsLayer"></g>
+                <g id="mapRoadLayer"></g>
+                <g id="mapStationsLayer"></g>
+                <g id="mapDepotsLayer"></g>
+                <g id="mapBusesLayer"></g>
+              </g>
+            </g>
+          </svg>
+
+          <!-- Floating Layer Toggles (Top-Left) -->
+          <div class="map-layer-bar glass-float" role="group" aria-label="Bật tắt lớp bản đồ">
+            <button type="button" class="layer-chip active" data-map-layer="buildings" aria-pressed="true">Cơ sở 3D</button>
+            <button type="button" class="layer-chip active" data-map-layer="roads" aria-pressed="true">Tuyến &amp; Đường</button>
+            <button type="button" class="layer-chip active" data-map-layer="buses" aria-pressed="true">Xe buýt</button>
+            <button type="button" class="layer-chip active" data-map-layer="depots" aria-pressed="true">Nhà xe</button>
+            <button type="button" class="layer-chip active" data-map-layer="trees" aria-pressed="true">Cảnh quan</button>
+          </div>
+
+          <!-- Compact Congestion / Network Alert Chip (Top-Right) -->
+          <div class="map-alert-pill glass-float" id="congestedBadge" role="status" aria-live="polite">
+            <span class="alert-pill-dot ok" id="alertPillDot" aria-hidden="true"></span>
+            <span id="alertPillText">Mạng tuyến ổn định</span>
+          </div>
+
+          <!-- Contextual Object Inspector (Spring Pop-in) -->
+          <aside class="object-inspector glass-float" id="objectInspector" hidden aria-label="Chi tiết đối tượng đang chọn">
+            <div class="inspector-head">
+              <div>
+                <span class="inspector-kind" id="inspectorKind">ĐỐI TƯỢNG</span>
+                <h3 id="inspectorTitle">—</h3>
+              </div>
+              <button type="button" class="inspector-close" id="closeInspectorBtn" aria-label="Đóng chi tiết">✕</button>
+            </div>
+            <div class="inspector-body" id="inspectorBody"></div>
+            <div class="inspector-actions" id="inspectorActions"></div>
+          </aside>
+
+          <!-- Legend (Bottom-Left) -->
+          <div class="map-legend glass-float" aria-label="Chú giải bản đồ">
+            <span><i class="legend-twoway"><b></b><b></b></i>Đường 2 chiều (2 làn riêng)</span>
+            <span><i class="legend-building"></i>Khối 3D Cơ sở</span>
+            <span><i class="legend-stop"></i>Trạm đón</span>
+            <span><i class="legend-depot">⌂</i>Nhà xe</span>
+            <span><i class="legend-bus"></i>Xe buýt</span>
+            <span><i class="legend-jam">▲</i>Kẹt xe</span>
+          </div>
+
+          <!-- Camera Controls (Bottom-Right) -->
+          <div class="map-controls glass-float" role="group" aria-label="Điều khiển bản đồ">
+            <button type="button" id="zoomOut" title="Thu nhỏ" aria-label="Thu nhỏ">−</button>
+            <span class="zoom-label" id="zoomLabel">100%</span>
+            <button type="button" id="zoomIn" title="Phóng to" aria-label="Phóng to">＋</button>
+            <button type="button" id="resetView" title="Căn toàn cảnh bản đồ" aria-label="Căn toàn cảnh">⌂</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- Right Secondary Column: Context-Focused Operations Workspace -->
+      <aside class="ops-column" aria-label="Khu vực điều phối và quản lý">
+        <!-- TAB 1: Fleet & Trips -->
+        <section class="ops-panel active" id="panel-fleet" role="tabpanel" aria-label="Đội xe và chuyến">
+          <div class="panel-head">
+            <div>
+              <h2>Đội xe &amp; Chuyến</h2>
+              <p>Chọn xe để định vị trên bản đồ và xem chi tiết hành trình.</p>
+            </div>
+          </div>
+
+          <div class="inline-toolbar">
+            <label class="inline-search">
+              <span aria-hidden="true">⌕</span>
+              <input id="fleetSearchInput" type="search" placeholder="Tìm mã xe, biển số hoặc tuyến…" aria-label="Tìm xe trong đội xe">
+            </label>
+            <div class="filter-pills" id="fleetFilterBar" role="group" aria-label="Lọc trạng thái xe">
+              <button type="button" class="filter-pill active" data-fleet-filter="ALL">Tất cả</button>
+              <button type="button" class="filter-pill" data-fleet-filter="MOVING">Đang chạy</button>
+              <button type="button" class="filter-pill" data-fleet-filter="STOPPED">Dừng</button>
+              <button type="button" class="filter-pill" data-fleet-filter="CONGESTED">Kẹt</button>
+            </div>
+          </div>
+
+          <div class="fleet-list" id="fleetList">
+            <div class="empty-state">Đang tải danh sách xe…</div>
+          </div>
+
+          <details class="collapsible-card">
+            <summary>＋ Thêm chuyến xe mới</summary>
+            <form id="tripForm" class="compact-form" novalidate>
+              <div class="form-row-2">
+                <label>Mã chuyến<input name="tripId" placeholder="CX-11" required></label>
+                <label>Xe<select name="busId" id="busSelect"></select></label>
+              </div>
+              <div class="form-row-2">
+                <label>Tuyến<select name="routeId" id="routeSelect"></select></label>
+                <label>Giờ xuất phát<input name="departureTime" value="09:00" required></label>
+              </div>
+              <div class="form-row-2">
+                <label>Ghế trống ban đầu<input name="freeSeats" type="number" min="0" max="25" value="25" required></label>
+                <div class="form-end"><button class="btn-primary" type="submit">Tạo chuyến</button></div>
+              </div>
+              <div id="tripFormMessage" class="inline-result" role="status" aria-live="polite"></div>
+            </form>
+          </details>
+        </section>
+
+        <!-- TAB 2: Campuses & Passenger Waiting Queues -->
+        <section class="ops-panel" id="panel-campuses" role="tabpanel" aria-label="Cơ sở và hàng đợi" hidden>
+          <div class="panel-head">
+            <div>
+              <h2>Cơ sở &amp; Hàng đợi</h2>
+              <p>Đăng ký đón khách tại Cơ sở 1–5 và quản lý chế độ phục vụ.</p>
+            </div>
+            <label class="mode-switch-label" title="Chuyển chế độ hàng đợi tại các cơ sở">
+              <span>Chế độ</span>
+              <select id="modeSelect" aria-label="Chế độ hàng đợi">
+                <option value="PRIORITY">Priority</option>
+                <option value="FIFO">FIFO</option>
+              </select>
+            </label>
+          </div>
+
+          <form id="registerForm" class="card-block compact-form" novalidate>
+            <div class="card-block-title">Đăng ký chờ xe</div>
+            <div class="form-row-2">
+              <label>Mã sinh viên / CB<input name="personId" placeholder="SV006" required></label>
+              <label>Họ và tên<input name="name" placeholder="Nguyễn Văn A" required></label>
+            </div>
+            <div class="form-row-2">
+              <label>Đối tượng ưu tiên
+                <select name="type">
+                  <option value="STUDENT">Sinh viên khác</option>
+                  <option value="FINAL_YEAR">Sinh viên năm cuối</option>
+                  <option value="DISABLED">Sinh viên khuyết tật</option>
+                  <option value="FACULTY">Giảng viên / Cán bộ</option>
+                </select>
+              </label>
+              <label>Điểm đón
+                <select name="stationId" id="stationSelect"></select>
+              </label>
+            </div>
+            <div id="registerValidationMsg" class="inline-result" role="status" aria-live="polite"></div>
+            <div class="form-actions-between">
+              <small class="muted-note">Ưu tiên: Giảng viên &gt; SV khuyết tật &gt; SV năm cuối &gt; SV khác</small>
+              <button class="btn-primary" type="submit">Đăng ký &amp; phân công</button>
+            </div>
+          </form>
+
+          <div class="inline-toolbar">
+            <label class="inline-search">
+              <span aria-hidden="true">⌕</span>
+              <input id="campusSearchInput" type="search" placeholder="Lọc theo tên hành khách hoặc mã SV…" aria-label="Tìm hành khách trong hàng đợi">
+            </label>
+            <select id="campusFilterSelect" class="compact-select" aria-label="Lọc theo cơ sở">
+              <option value="ALL">Tất cả 5 cơ sở</option>
+            </select>
+          </div>
+
+          <div class="campus-queue-list" id="stationBoard">
+            <div class="empty-state">Đang tải danh sách cơ sở…</div>
+          </div>
+        </section>
+
+        <!-- TAB 3: Routes, Traffic Incident, Persistent Incident Log & CSV Audit -->
+        <section class="ops-panel" id="panel-routes" role="tabpanel" aria-label="Tuyến, sự cố và dữ liệu" hidden>
+          <div class="panel-head">
+            <div>
+              <h2>Tuyến, Sự cố &amp; Dữ liệu</h2>
+              <p>Lộ trình 3 tuyến vòng kín, giả lập kẹt xe, nhật ký sự cố và kiểm duyệt CSV.</p>
+            </div>
+          </div>
+
+          <!-- Animate UI Sub-Navigation inside Tuyến & Sự cố (keeps all sections or focuses Incident Log) -->
+          <div class="routes-subtabs" id="routesSubTabsBar" role="tablist" aria-label="Chuyên mục Tuyến và sự cố">
+            <button type="button" class="routes-subtab-btn active" data-routes-subtab="ALL" role="tab" aria-selected="true">Tất cả</button>
+            <button type="button" class="routes-subtab-btn" data-routes-subtab="OPERATIONS" role="tab" aria-selected="false">Lộ trình &amp; Báo sự cố</button>
+            <button type="button" class="routes-subtab-btn" data-routes-subtab="INCIDENTS" role="tab" aria-selected="false">
+              Nhật ký sự cố <b class="tab-count-badge" id="incidentSubTabBadge">0</b>
+            </button>
+            <button type="button" class="routes-subtab-btn" data-routes-subtab="CSV" role="tab" aria-selected="false">Kiểm duyệt CSV</button>
+          </div>
+
+          <div class="sub-block" data-routes-group="OPERATIONS">
+            <div class="sub-block-head">
+              <h3>Lộ trình 3 tuyến khép kín</h3>
+              <span class="muted-note" id="routeSummaryBadge">3 tuyến · 5 xe</span>
+            </div>
+            <div class="route-cards-stack" id="routeItineraryGrid">
+              <div class="empty-state">Đang tải tuyến…</div>
+            </div>
+          </div>
+
+          <div class="card-block" id="trafficSection" data-routes-group="OPERATIONS">
+            <div class="card-block-title">Giả lập sự cố kẹt xe</div>
+            <form id="trafficForm" class="compact-form" novalidate>
+              <div class="form-row-2">
+                <label>Cơ sở xảy ra sự cố<select name="stationId" id="trafficStationSelect"></select></label>
+                <label>Thời gian chậm (phút)<input name="delayMinutes" type="number" min="1" max="180" value="5" required></label>
+              </div>
+              <div class="form-actions-between">
+                <span id="trafficMessage" class="inline-result" role="status" aria-live="polite"></span>
+                <button class="btn-danger" type="submit">Ghi nhận kẹt xe</button>
+              </div>
+            </form>
+            <div id="trafficHistory" class="traffic-chips"></div>
+          </div>
+
+          <!-- Persistent Incident Log (SQLite-backed via GET /api/traffic/log) -->
+          <div class="card-block" id="incidentLogSection" data-routes-group="INCIDENTS">
+            <div class="sub-block-head">
+              <h3>Nhật ký sự cố kẹt xe</h3>
+              <button type="button" class="btn-subtle btn-mini" id="refreshIncidentLogBtn">↻ Làm mới</button>
+            </div>
+            <div class="csv-audit-table-wrap" id="incidentTableWrap" aria-label="Bảng nhật ký sự cố kẹt xe">
+              <table class="csv-audit-table" id="incidentLogTable">
+                <thead>
+                  <tr>
+                    <th class="col-time">Thời điểm</th>
+                    <th class="col-station">Trạm sự cố</th>
+                    <th class="col-delay">Phút chậm</th>
+                    <th>Chuyến bị ảnh hưởng</th>
+                  </tr>
+                </thead>
+                <tbody id="incidentLogTbody">
+                  <tr>
+                    <td colspan="4" class="csv-audit-empty">Chưa có sự cố kẹt xe nào được ghi nhận.</td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+
+          <!-- CSV Data Validation Audit Table -->
+          <div class="card-block csv-audit-section" id="importSection" data-routes-group="CSV">
+            <div class="sub-block-head">
+              <div class="csv-audit-title-group">
+                <h3>Kiểm duyệt dữ liệu CSV</h3>
+                <span class="csv-file-pill" id="csvFileNameBadge" title="Tệp CSV đang được chọn kiểm tra">Chưa chọn tệp</span>
+              </div>
+              <button type="button" class="btn-subtle btn-mini" id="saveSqliteBtn">Lưu SQLite ngay</button>
+            </div>
+            <p class="muted-note">Định dạng 6 cột: <code>trip_id,bus_id,route_id,school_code,departure_time,free_seats</code></p>
+            <div class="csv-controls">
+              <input type="file" id="csvFile" accept=".csv,text/csv" aria-label="Chọn tệp CSV chuyến xe">
+              <button type="button" class="btn-primary" id="importBtn">Nhập &amp; Kiểm duyệt</button>
+              <button type="button" class="btn-subtle" id="reloadCsvBtn" disabled title="Nạp lại và kiểm duyệt lại tệp CSV đang chọn">↻ Nạp lại CSV</button>
+              <a class="link-btn" href="/data/trips_sample.csv" download="trips_sample.csv">CSV mẫu</a>
+            </div>
+
+            <div class="csv-audit-summary" id="csvAuditSummary" aria-label="Tổng hợp kết quả kiểm duyệt CSV">
+              <span class="csv-stat-pill valid">✓ Hợp lệ: <b id="csvValidCount">0</b> dòng</span>
+              <span class="csv-stat-pill error">✕ Dòng lỗi: <b id="csvErrorCount">0</b> dòng</span>
+              <span class="csv-stat-pill total">Tổng kiểm tra: <b id="csvTotalCount">0</b> dòng</span>
+            </div>
+
+            <div id="importMessage" class="inline-result" role="status" aria-live="polite"></div>
+
+            <div id="csvAuditTableWrap" class="csv-audit-table-wrap" aria-label="Bảng chi tiết các dòng CSV bị loại bỏ">
+              <table class="csv-audit-table">
+                <thead>
+                  <tr>
+                    <th class="col-line">Dòng</th>
+                    <th class="col-reason">Nguyên nhân loại bỏ</th>
+                    <th class="col-raw">Dữ liệu gốc trong CSV</th>
+                  </tr>
+                </thead>
+                <tbody id="csvAuditTbody">
+                  <tr>
+                    <td colspan="3" class="csv-audit-empty">Chọn tệp CSV và bấm “Nhập &amp; Kiểm duyệt” để xem kết quả kiểm tra từ backend.</td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </section>
+
+        <!-- TAB 4: Operational Dispatch Log -->
+        <section class="ops-panel ops-panel-logs" id="panel-logs" role="tabpanel" aria-label="Nhật ký điều phối" hidden>
+          <div class="panel-head">
+            <div>
+              <h2>Nhật ký điều phối</h2>
+              <p>Theo dõi sự kiện xe di chuyển, đón trả khách và kẹt xe theo thời gian thực.</p>
+            </div>
+            <span class="dispatch-count-pill" id="dispatchLogCount">0 sự kiện</span>
+          </div>
+
+          <div class="dispatch-log-panel" id="dispatchLogPanel">
+            <div class="dispatch-log-head">
+              <div class="dispatch-filters" id="dispatchFilterBar" role="tablist" aria-label="Lọc nhật ký điều phối">
+                <button type="button" class="dispatch-filter-btn active" data-dispatch-filter="ALL" role="tab" aria-selected="true">Tất cả</button>
+                <button type="button" class="dispatch-filter-btn" data-dispatch-filter="VEHICLE" role="tab" aria-selected="false">Xe &amp; Cơ sở</button>
+                <button type="button" class="dispatch-filter-btn" data-dispatch-filter="PASSENGER" role="tab" aria-selected="false">Hành khách</button>
+                <button type="button" class="dispatch-filter-btn" data-dispatch-filter="TRAFFIC" role="tab" aria-selected="false">Kẹt xe</button>
+              </div>
+              <button type="button" class="btn-subtle btn-mini" id="clearDispatchLogBtn" title="Chỉ xóa danh sách đang hiển thị, không ảnh hưởng dữ liệu backend">Xóa nhật ký</button>
+            </div>
+            <div class="dispatch-log-body" id="dispatchLogBody">
+              <div class="dispatch-log-list" id="dispatchLogList" tabindex="0" aria-live="polite">
+                <div class="dispatch-log-empty">Đang chờ sự kiện điều phối thực tế từ backend…</div>
+              </div>
+            </div>
+          </div>
+        </section>
+      </aside>
+    </div>
+  </div>
+
+  <!-- Edit Trip Dialog -->
+  <div class="modal-backdrop" id="editTripModal" hidden>
+    <div class="modal-dialog" role="dialog" aria-modal="true" aria-labelledby="editTripTitle">
+      <div class="modal-head">
+        <h3 id="editTripTitle">Cập nhật chuyến xe</h3>
+        <button type="button" class="inspector-close" id="closeEditModal" aria-label="Đóng hộp thoại">✕</button>
+      </div>
+      <form id="editTripForm" class="compact-form" novalidate>
+        <input type="hidden" name="tripId" id="editTripId">
+        <label>Xe<select name="busId" id="editBusSelect"></select></label>
+        <label>Tuyến<select name="routeId" id="editRouteSelect"></select></label>
+        <label>Giờ khởi hành (HH:MM)<input name="departureTime" id="editDepartureTime" required></label>
+        <label>Ghế trống<input name="freeSeats" id="editFreeSeats" type="number" min="0" max="25" required></label>
+        <p id="editModalHint" class="muted-note" hidden></p>
+        <div class="modal-actions">
+          <button type="button" class="btn-subtle" id="cancelEditModal">Hủy</button>
+          <button type="submit" class="btn-primary">Lưu thay đổi</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Custom Spring Confirmation Dialog -->
+  <div class="modal-backdrop" id="confirmModal" hidden>
+    <div class="modal-dialog modal-dialog-sm" role="alertdialog" aria-modal="true" aria-labelledby="confirmTitle" aria-describedby="confirmMessage">
+      <div class="modal-head">
+        <h3 id="confirmTitle">Xác nhận thao tác</h3>
+        <button type="button" class="inspector-close" id="closeConfirmModal" aria-label="Đóng hộp thoại">✕</button>
+      </div>
+      <p id="confirmMessage" class="confirm-body"></p>
+      <div class="modal-actions">
+        <button type="button" class="btn-subtle" id="confirmCancelBtn">Hủy</button>
+        <button type="button" class="btn-danger" id="confirmOkBtn">Xác nhận</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Screen-Corner Step Simulation Toast Queue (Bottom-Right Viewport Corner, FLIP Spring Stack) -->
+  <section id="stepToastRegion" class="step-toast-region" aria-live="polite" aria-label="Hàng đợi thông báo các bước xử lí">
+    <div id="stepQueueBar" class="step-queue-bar" hidden>
+      <span id="stepQueueCounter">Đang chờ 0 sự kiện</span>
+      <button type="button" id="clearQueueBtn" class="queue-bar-btn" title="Xóa các thông báo đang hiển thị và trong hàng đợi">Xóa tất cả</button>
+    </div>
+    <div id="stepToastStack" class="step-toast-stack"></div>
+  </section>
+
+  <script type="module" src="/js/app.js"></script>
+</body>
+</html>

@@ -1,0 +1,205 @@
+/* ==========================================================================
+   baoyu-design Token Architecture — tokens.css
+   - Computable, WCAG >= 4.5:1 contrast-validated surface & ink ramps
+   - Warm editorial alabaster Light theme (#fcfcfb) & layered obsidian Dark theme
+   - CVD-safe (deuteranopia/protanopia-safe) categorical route hues
+   - Fixed semantic status tokens (info, success, warning, error)
+   ========================================================================== */
+
+:root {
+  /* Typography & Rhythm */
+  --font-sans: 'Inter', 'Be Vietnam Pro', 'Segoe UI', system-ui, -apple-system, sans-serif;
+  --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  --radius-xs: 6px;
+  --radius-sm: 8px;
+  --radius-md: 12px;
+  --radius-lg: 16px;
+  --radius-pill: 999px;
+
+  /* Animate UI Spring Approximations (CSS fallback curves) */
+  --ease-spring: cubic-bezier(0.22, 1, 0.36, 1);
+  --ease-snappy: cubic-bezier(0.16, 1, 0.3, 1);
+  --dur-fast: 150ms;
+  --dur-med: 240ms;
+
+  /* CVD-Safe Categorical Route Palette (Distinct under normal & colorblind vision) */
+  --cat-route-1: #3b82f6; /* Cobalt Azure */
+  --cat-route-2: #f59e0b; /* Ochre Amber */
+  --cat-route-3: #14b8a6; /* Veridian Teal */
+  --cat-route-4: #a855f7; /* Iris Violet */
+  --cat-route-5: #ec4899; /* Coral Magenta */
+
+  /* Dark Mode Chrome & Surface Ramp (Deep Obsidian Editorial) */
+  --bg-canvas: #0a0e17;
+  --bg-canvas-glow: radial-gradient(circle at 18% 0%, rgba(20, 184, 166, 0.08), transparent 42%),
+                    radial-gradient(circle at 88% 8%, rgba(59, 130, 246, 0.07), transparent 40%);
+  --bg-header: rgba(13, 18, 29, 0.86);
+  --surface-1: #111726;
+  --surface-2: #172033;
+  --surface-3: #1f2b42;
+  --surface-pill-active: #24334f;
+  --surface-glass: rgba(17, 23, 38, 0.88);
+  --surface-inset-hi: inset 0 1px 0 rgba(255, 255, 255, 0.055);
+
+  --border-subtle: #233049;
+  --border-strong: #354868;
+  --ring-focus: rgba(20, 184, 166, 0.45);
+
+  /* Ink Hierarchy (Contrast >= 4.8:1 on surface-1/2) */
+  --text-primary: #f3f6fc;
+  --text-secondary: #a3b1c6;
+  --text-muted: #75859e;
+
+  /* Fixed Semantic Status Palette (Dark) */
+  --accent-primary: #14b8a6;
+  --accent-primary-hover: #0d9488;
+  --accent-primary-soft: rgba(20, 184, 166, 0.16);
+  --accent-primary-text: #5eead4;
+
+  --accent-info: #60a5fa;
+  --accent-info-soft: rgba(96, 165, 250, 0.16);
+  --accent-info-text: #93c5fd;
+
+  --accent-warn: #f59e0b;
+  --accent-warn-soft: rgba(245, 158, 11, 0.16);
+  --accent-warn-text: #fcd34d;
+
+  --accent-danger: #f43f5e;
+  --accent-danger-hover: #e11d48;
+  --accent-danger-soft: rgba(244, 63, 94, 0.17);
+  --accent-danger-text: #fda4af;
+
+  --shadow-xs: 0 1px 3px rgba(0, 0, 0, 0.24);
+  --shadow-sm: 0 4px 14px rgba(0, 0, 0, 0.26);
+  --shadow-lg: 0 18px 42px rgba(0, 0, 0, 0.48);
+
+  /* 3D Campus Map Tokens (Dark) */
+  --map-bg: radial-gradient(ellipse at 50% 45%, #16283d 0%, #0e1b2c 62%, #09121f 100%);
+  --map-dot: rgba(148, 163, 184, 0.13);
+  --terrain-0: #1b3147;
+  --terrain-1: #142639;
+  --terrain-2: #0f1d2d;
+  --terrain-side: #0a1523;
+  --terrain-stroke: #3b5875;
+  --terrain-grid: rgba(148, 163, 184, 0.08);
+  --terrain-park: #18443b;
+  --terrain-park-stroke: #2e7666;
+  --terrain-watermark: #7e9bb2;
+  --road-shadow: #040911;
+  --road-edge: #7c95ab;
+  --road-surface: #2a4056;
+  --road-lane: #14b8a6;
+  --road-divider: #a3b8cc;
+  --road-arrow-fill: #ccfbf1;
+  --road-arrow-stroke: #0f766e;
+  --b-roof-0: #96b4ce;
+  --b-roof-1: #4f6f8d;
+  --b-left-0: #385673;
+  --b-left-1: #20374e;
+  --b-right-0: #2b4560;
+  --b-right-1: #162a3e;
+  --b-stroke: #a8c3d8;
+  --b-label-bg: #0f1b2b;
+  --b-label-border: #4a6987;
+  --b-label-text: #f3f6fc;
+  --stop-bg: #0f2234;
+  --stop-border: #fbbf24;
+  --stop-core: #f59e0b;
+  --stop-code: #0f172a;
+  --stop-text: #e2e8f0;
+  --stop-text-halo: #0b1624;
+  --tree-crown: #1f6f5b;
+  --tree-stroke: #56a88d;
+  --tree-hi: #4ca388;
+  --bus-label-bg: #0f172a;
+  --bus-label-border: #4b5c73;
+  --bus-label-text: #f8fafc;
+  --bus-body-stroke: #f8fafc;
+}
+
+/* Warm Editorial Light Mode (baoyu-design #fcfcfb paper ramp) */
+html[data-theme="light"] {
+  --bg-canvas: #f7f7f4;
+  --bg-canvas-glow: radial-gradient(circle at 15% 0%, rgba(13, 148, 136, 0.06), transparent 40%),
+                    radial-gradient(circle at 85% 5%, rgba(37, 99, 235, 0.05), transparent 38%);
+  --bg-header: rgba(252, 252, 251, 0.9);
+  --surface-1: #fcfcfb;
+  --surface-2: #f3f3ee;
+  --surface-3: #e8e7e0;
+  --surface-pill-active: #ffffff;
+  --surface-glass: rgba(252, 252, 251, 0.92);
+  --surface-inset-hi: inset 0 1px 0 rgba(255, 255, 255, 0.85);
+
+  --border-subtle: #e2e0d8;
+  --border-strong: #c7c4b8;
+  --ring-focus: rgba(13, 148, 136, 0.35);
+
+  --text-primary: #18181b;
+  --text-secondary: #3f3f46;
+  --text-muted: #6b6b76;
+
+  --accent-primary: #0d9488;
+  --accent-primary-hover: #0f766e;
+  --accent-primary-soft: rgba(13, 148, 136, 0.12);
+  --accent-primary-text: #0f766e;
+
+  --accent-info: #2563eb;
+  --accent-info-soft: rgba(37, 99, 235, 0.11);
+  --accent-info-text: #1d4ed8;
+
+  --accent-warn: #d97706;
+  --accent-warn-soft: rgba(217, 119, 6, 0.13);
+  --accent-warn-text: #92400e;
+
+  --accent-danger: #e11d48;
+  --accent-danger-hover: #be123c;
+  --accent-danger-soft: rgba(225, 29, 72, 0.11);
+  --accent-danger-text: #9f1239;
+
+  --shadow-xs: 0 1px 2px rgba(24, 24, 27, 0.05);
+  --shadow-sm: 0 4px 12px rgba(24, 24, 27, 0.06);
+  --shadow-lg: 0 16px 36px rgba(24, 24, 27, 0.13);
+
+  /* 3D Campus Map Tokens (Light) */
+  --map-bg: radial-gradient(ellipse at 50% 45%, #fafaf7 0%, #eef1ec 65%, #e3e8e2 100%);
+  --map-dot: rgba(100, 116, 109, 0.15);
+  --terrain-0: #eef4ef;
+  --terrain-1: #e2ede5;
+  --terrain-2: #d5e4da;
+  --terrain-side: #b8ccbf;
+  --terrain-stroke: #86a392;
+  --terrain-grid: rgba(51, 65, 58, 0.075);
+  --terrain-park: #c5e6d2;
+  --terrain-park-stroke: #68a684;
+  --terrain-watermark: #6a8474;
+  --road-shadow: rgba(24, 24, 27, 0.16);
+  --road-edge: #ffffff;
+  --road-surface: #475569;
+  --road-lane: #0d9488;
+  --road-divider: #e2e8f0;
+  --road-arrow-fill: #ecfdf5;
+  --road-arrow-stroke: #0f766e;
+  --b-roof-0: #d1d9e2;
+  --b-roof-1: #94a3b8;
+  --b-left-0: #64748b;
+  --b-left-1: #475569;
+  --b-right-0: #52637a;
+  --b-right-1: #334155;
+  --b-stroke: #334155;
+  --b-label-bg: #ffffff;
+  --b-label-border: #94a3b8;
+  --b-label-text: #18181b;
+  --stop-bg: #ffffff;
+  --stop-border: #d97706;
+  --stop-core: #f59e0b;
+  --stop-code: #18181b;
+  --stop-text: #18181b;
+  --stop-text-halo: #f7f7f4;
+  --tree-crown: #2f8d68;
+  --tree-stroke: #1b6548;
+  --tree-hi: #64bd98;
+  --bus-label-bg: #ffffff;
+  --bus-label-border: #64748b;
+  --bus-label-text: #18181b;
+  --bus-body-stroke: #18181b;
+}

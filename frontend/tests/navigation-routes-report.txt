@@ -1,0 +1,1 @@
+Scrollspy + depots + balanced routes + assigned vehicles regression: 52/52 assertions PASS

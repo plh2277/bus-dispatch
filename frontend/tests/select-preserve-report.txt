@@ -1,0 +1,1 @@
+FRONTEND_SELECT|PASS|giữ điểm đón đang chọn qua refresh; fallback khi điểm không còn tồn tại
