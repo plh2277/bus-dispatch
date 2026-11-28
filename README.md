@@ -6,16 +6,13 @@ Hệ thống mô phỏng, quản lý và điều phối xe buýt nội bộ khu�
 
 ---
 
-## 1. Tác giả & Người thực hiện
 
-- **Tác giả duy nhất thực hiện toàn bộ dự án:** **[@plh2277](https://github.com/plh2277)**
-- **Phạm vi thực hiện:** Tự thiết kế và hoàn thiện trọn vẹn toàn bộ dự án (cấu trúc dữ liệu, lõi mô phỏng & máy chủ HTTP C++17, tầng lưu trữ SQLite 3 WAL, giao diện web thời gian thực, trình khởi chạy 1 chạm, bộ kiểm thử tự động và tài liệu hướng dẫn).
 
 ---
 
-## 2. Tính năng & Nghiệp vụ cốt lõi
+## 1. Tính năng & Nghiệp vụ cốt lõi
 
-### 2.1. Mạng lưới khuôn viên & Đội xe mặc định
+### 1.1. Mạng lưới khuôn viên & Đội xe mặc định
 - **Trường hiển thị:** **Trường Đại học A** (mã trường nghiệp vụ trong CSV/CSDL: `DHQG-HCM`).
 - **5 cơ sở khép kín (`Cơ sở 1` → `Cơ sở 5`, mã nội bộ `A`–`E`):** Kết nối bởi mạng đường **2 chiều (2 làn riêng biệt có mũi tên hướng chạy)**.
 - **3 tuyến vòng kín (`CircularLinkedList`):**
@@ -27,38 +24,38 @@ Hệ thống mô phỏng, quản lý và điều phối xe buýt nội bộ khu�
   - Sẵn có **25 hành khách trên xe** (5 khách/xe) và **30 hành khách đang chờ** tại 5 cơ sở (`passengers + freeSeats = capacity`).
   - Mỗi lần xe hoàn tất một vòng tuyến tại đúng trạm xuất phát, hệ thống tự động xoay vòng biển số dự phòng.
 
-### 2.2. Quản lý chuyến xe & Hàng đợi hành khách (FIFO / Priority Queue)
+### 1.2. Quản lý chuyến xe & Hàng đợi hành khách (FIFO / Priority Queue)
 - **Thêm / Sửa / Xóa chuyến xe:** Kiểm tra chặt định dạng giờ `HH:MM`, tồn tại xe/tuyến, sức chứa 25 chỗ và xác nhận an toàn 2 lớp cho cả Sửa và Xóa.
 - **2 chế độ hàng đợi chuyển đổi tức thì:**
   - **Priority Queue (`BinaryHeap`):** **Giảng viên / Cán bộ (bậc 0) > Sinh viên khuyết tật (bậc 1) > Sinh viên năm cuối (bậc 2) > Sinh viên khác (bậc 3)**. Người thuộc nhiều nhóm nhận bậc cao nhất; cùng bậc xét theo thứ tự đăng ký (`seq`).
   - **FIFO (`LinkedQueue`):** Ai đăng ký trước lên xe trước.
 - **Cơ chế chống bỏ rơi (`boost`):** Khi xe tới bến nhưng hết ghế trống, hành khách bị sót lại tại bến đó được tự động tăng 1 bậc ưu tiên (tối đa tới bậc `0`) và phân công sang chuyến phù hợp kế tiếp.
 
-### 2.3. Giả lập kẹt xe theo đoạn tiếp cận & Nhật ký sự cố
+### 1.3. Giả lập kẹt xe theo đoạn tiếp cận & Nhật ký sự cố
 - Báo kẹt xe tại một cơ sở (`+1..180` phút) sẽ:
   - Bật bộ đếm sự cố đang hoạt động theo trạm (`activeStationJamSeconds_`) đồng bộ với mọi xe đang hướng vào cơ sở đó.
   - Cập nhật tức thời **ETA** cho toàn bộ chuyến có lộ trình đi qua cơ sở sự cố.
   - Chỉ đánh dấu **`ĐANG KẸT` (`CONGESTED`)** và tô đỏ đúng **đoạn đường trực tiếp đi vào cơ sở bị kẹt** — kể cả xe đứng tại trạm sự cố rồi vòng lại hay xe mới nhập từ CSV trong lúc sự cố chưa kết thúc; các đoạn đường xa vẫn thông thoáng bình thường.
   - Tự động thông thoáng trở lại khi hết thời gian kẹt và lưu lịch sử vào **Nhật ký sự cố kẹt xe** (`GET /api/traffic/log`).
 
-### 2.4. Kiểm duyệt dữ liệu CSV 6 cột
+### 1.4. Kiểm duyệt dữ liệu CSV 6 cột
 - Hỗ trợ nhập tệp CSV gồm 6 cột: `trip_id,bus_id,route_id,school_code,departure_time,free_seats`.
 - Tự động lọc bỏ dòng lỗi (thiếu/thừa cột, trống trường, sai mã trường, sai giờ `25:99`, ghế không nguyên hoặc vượt 25, trùng mã chuyến) **không crash**, xuất bảng kiểm duyệt 3 cột: **Dòng → Nguyên nhân loại bỏ → Dữ liệu gốc trong CSV**.
 - Nút **CSV mẫu** tải thẳng tệp chuẩn [data/trips_sample.csv](data/trips_sample.csv) (gồm sẵn **3 dòng đúng `CX-11..CX-13` + 3 dòng lỗi `CX-14..CX-16`**) để kiểm thử ngay trong 5 giây.
 
-### 2.5. Lưu trữ SQLite 3 an toàn & Khởi tạo mới mặc định
+### 1.5. Lưu trữ SQLite 3 an toàn & Khởi tạo mới mặc định
 - Sử dụng **SQLite 3** với giao dịch nguyên tử (`BEGIN IMMEDIATE ... COMMIT`), chế độ **`WAL`** (`PRAGMA journal_mode=WAL; PRAGMA synchronous=NORMAL`) và **`busy_timeout = 5000ms`** giúp chống lỗi `database is locked` khi đọc/ghi đồng thời.
 - **Mặc định mỗi lần mở máy chủ luôn khởi tạo phiên mới sạch sẽ** (không kéo theo dữ liệu của lần chạy trước).
 - Nếu cần nạp tiếp trạng thái SQLite đã lưu từ phiên trước, chỉ cần thêm cờ `--resume`.
 
-### 2.6. Giao diện Split-Canvas Operations Workbench
+### 1.6. Giao diện Split-Canvas Operations Workbench
 - **Cột trái:** 4 ô số liệu tổng quan (`Đội xe`, `Mạng lưới`, `Hành khách`, `Sự cố kẹt xe`) + **Bản đồ 3D tương tác** (lăn chuột phóng to/thu nhỏ `78%–250%`, kéo bản đồ, bật/tắt 5 lớp hiển thị, bấm vào xe/cơ sở/nhà xe để xem hồ sơ nhanh).
 - **Cột phải (4 tab điều hành):** `Đội xe & Chuyến` · `Cơ sở & Hàng đợi` · `Tuyến & Sự cố` · `Nhật ký điều phối`.
 - **Tiện ích điều hành:** Công tắc `Tự động chạy` (Bật/Tắt không mất trạng thái), tua nhanh `+5s`, biểu tượng chuông kèm chấm số đỏ ở góc nút (bấm để tạm dừng/bật lại thông báo), đổi chủ đề **Tối / Sáng** (lưu `localStorage`), thông báo góc dưới phải tự ẩn.
 
 ---
 
-## 3. Cấu trúc dữ liệu tự cài đặt & Độ phức tạp
+## 2. Cấu trúc dữ liệu tự cài đặt & Độ phức tạp
 
 Toàn bộ cấu trúc dữ liệu cốt lõi được tự cài đặt trong [backend/include/structures.hpp](backend/include/structures.hpp):
 
@@ -73,7 +70,7 @@ Chi tiết thuật toán và lược đồ API xem thêm tại [docs/ARCHITECTUR
 
 ---
 
-## 4. Yêu cầu môi trường trước khi chạy
+## 3. Yêu cầu môi trường trước khi chạy
 
 Chương trình chạy gọn nhẹ không cần Node.js, npm hay hệ quản trị CSDL nặng:
 
@@ -86,7 +83,7 @@ Chương trình chạy gọn nhẹ không cần Node.js, npm hay hệ quản tr�
 
 ---
 
-## 5. Hướng dẫn Cài đặt & Khởi chạy chi tiết
+## 4. Hướng dẫn Cài đặt & Khởi chạy chi tiết
 
 ### Cách 1 — Windows (Dễ nhất: Mở 1 chạm bằng `start_campus_bus.bat`)
 
@@ -151,7 +148,7 @@ g++ -std=c++17 -O2 -Ibackend/include backend/src/engine.cpp backend/src/storage.
 
 ---
 
-## 6. Hướng dẫn sử dụng nhanh
+## 5. Hướng dẫn sử dụng nhanh
 
 1. **Tab `Đội xe & Chuyến`:** Theo dõi tiến độ từng xe theo giây, bấm vào xe/cơ sở trên bản đồ 3D để mở hồ sơ nhanh (nhấn `Esc` để bỏ lọc nổi bật); cuộn cuối tab bấm `+ Thêm chuyến xe mới` hoặc bấm `Sửa` / `Xóa` trên thẻ xe (có hộp thoại xác nhận 2 lớp).
 2. **Tab `Cơ sở & Hàng đợi`:** Chuyển nhanh giữa `Priority` và `FIFO`; điền mã SV/CB, họ tên, đối tượng, chọn cơ sở đứng đón rồi bấm `Đăng ký & phân công` để quan sát xe đón theo đúng bậc ưu tiên.
@@ -163,7 +160,7 @@ g++ -std=c++17 -O2 -Ibackend/include backend/src/engine.cpp backend/src/storage.
 
 ---
 
-## 7. Khắc phục lỗi thường gặp
+## 6. Khắc phục lỗi thường gặp
 
 - **Thiếu `libsqlite3-0.dll` hoặc không nhận lệnh `g++` (Windows):** Hãy chạy bằng `start_campus_bus.bat` (tự động dò MSYS2 từ ổ `C:` đến `G:`); nếu gõ tay, nhớ thêm `$env:PATH = "<Ổ>:\msys64\ucrt64\bin;" + $env:PATH`.
 - **Lỗi `Cannot bind port 8080` hoặc `database is locked`:** Đóng cửa sổ `bus_dispatch` cũ đang chạy ngầm, hoặc dùng `start_campus_bus.bat` / `./run.sh` (tự chọn cổng rảnh + tự tách file `bus_dispatch_<cổng>.db`, đồng thời SQLite đã bật chế độ `WAL` + `busy_timeout = 5000ms`).
@@ -171,7 +168,7 @@ g++ -std=c++17 -O2 -Ibackend/include backend/src/engine.cpp backend/src/storage.
 
 ---
 
-## 8. Kiểm thử tự động
+## 7. Kiểm thử tự động
 
 1. **79 bài kiểm thử đơn vị & nghiệp vụ C++ (`test_main` / `CTest`):**
    ```bash
@@ -190,7 +187,7 @@ Xem báo cáo kiểm thử chi tiết tại [docs/TEST_REPORT.md](docs/TEST_REPO
 
 ---
 
-## 9. Cấu trúc thư mục
+## 8. Cấu trúc thư mục
 
 ```text
 bus-dispatch/
