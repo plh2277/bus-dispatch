@@ -27,9 +27,9 @@ Hệ thống mô phỏng, quản lý và điều phối xe buýt nội bộ khu�
 ### 1.2. Quản lý chuyến xe & Hàng đợi hành khách (FIFO / Priority Queue)
 - **Thêm / Sửa / Xóa chuyến xe:** Kiểm tra chặt định dạng giờ `HH:MM`, tồn tại xe/tuyến, sức chứa 25 chỗ và xác nhận an toàn 2 lớp cho cả Sửa và Xóa.
 - **2 chế độ hàng đợi chuyển đổi tức thì:**
-  - **Priority Queue (`BinaryHeap`):** **Giảng viên / Cán bộ (bậc 0) > Sinh viên khuyết tật (bậc 1) > Sinh viên năm cuối (bậc 2) > Sinh viên khác (bậc 3)**. Người thuộc nhiều nhóm nhận bậc cao nhất; cùng bậc xét theo thứ tự đăng ký (`seq`).
+  - **Priority Queue (`BinaryHeap`):** **Giảng viên / Cán bộ (bậc 1) > Sinh viên khuyết tật (bậc 2) > Sinh viên năm cuối (bậc 3) > Sinh viên khác (bậc 4)**. Người thuộc nhiều nhóm nhận bậc cao nhất; cùng bậc xét theo thứ tự đăng ký (`seq`).
   - **FIFO (`LinkedQueue`):** Ai đăng ký trước lên xe trước.
-- **Cơ chế chống bỏ rơi (`boost`):** Khi xe tới bến nhưng hết ghế trống, hành khách bị sót lại tại bến đó được tự động tăng 1 bậc ưu tiên (tối đa tới bậc `0`) và phân công sang chuyến phù hợp kế tiếp.
+- **Cơ chế chống bỏ rơi (`boost`):** Khi xe tới bến nhưng hết ghế trống, hành khách bị sót lại tại bến đó được tự động tăng 1 bậc ưu tiên (tối đa tới bậc `1`) và phân công sang chuyến phù hợp kế tiếp.
 
 ### 1.3. Giả lập kẹt xe theo đoạn tiếp cận & Nhật ký sự cố
 - Báo kẹt xe tại một cơ sở (`+1..180` phút) sẽ:

@@ -51,7 +51,7 @@ std::string currentClockTime() {
 }
 struct QueueBefore {
     bool operator()(const QueueEntry& a, const QueueEntry& b) const {
-        int pa = std::max(0, a.basePriority - a.boost), pb = std::max(0, b.basePriority - b.boost);
+        int pa = std::max(1, a.basePriority - a.boost), pb = std::max(1, b.basePriority - b.boost);
         return pa != pb ? pa < pb : a.registrationSeq < b.registrationSeq;
     }
 };
@@ -83,15 +83,15 @@ void Engine::setAutoRun(bool enabled) {
                 enabled ? "Đã bật chế độ tự động chạy mô phỏng." : "Đã tắt chế độ tự động chạy; giữ nguyên trạng thái hiện tại.",
                 "", "", "", "", enabled ? "ON" : "OFF");
 }
-// Tinh muc uu tien co so cua hanh khach (0 = cao nhat, 3 = thap nhat):
-// Giang vien/Can bo (0) > SV khuyet tat (1) > SV nam cuoi (2) > SV khac (3).
+// Tinh muc uu tien co so cua hanh khach (1 = cao nhat, 4 = thap nhat):
+// Giang vien/Can bo (1) > SV khuyet tat (2) > SV nam cuoi (3) > SV khac (4).
 // Neu mot nguoi thuoc nhieu nhom (vd vua khuyet tat vua nam cuoi), lay bac cao hon.
 // Do phuc tap: O(1).
 int Engine::priorityFor(const Person& p) const {
-    if (p.type == PersonType::FacultyStaff) return 0;
-    if (p.type == PersonType::DisabledStudent || p.disabled) return 1;
-    if (p.type == PersonType::FinalYearStudent || p.finalYear) return 2;
-    return 3;
+    if (p.type == PersonType::FacultyStaff) return 1;
+    if (p.type == PersonType::DisabledStudent || p.disabled) return 2;
+    if (p.type == PersonType::FinalYearStudent || p.finalYear) return 3;
+    return 4;
 }
 
 bool Engine::addStation(const Station& s, std::string* error) {
@@ -381,7 +381,7 @@ bool Engine::preloadPassenger(const std::string& personId,const std::string& tri
 // Xu ly tra khach va don khach khi xe den tram hien tai:
 // 1) Tra khach co diem den trung tram hien tai va giai phong ghe: O(P) voi P la so khach tren xe.
 // 2) Sap xep ung vien cho dung chuyen bang LinkedQueue (FIFO: O(W log W)) hoac BinaryHeap (Priority: O(W log W)).
-// 3) Don khach den khi het ghe trong; nguoi bi sot tang 1 bac uu tien (boost toi da 3 -> bac 0) va phan cong chuyen khac.
+// 3) Don khach den khi het ghe trong; nguoi bi sot tang 1 bac uu tien (boost toi da 3 -> bac 1) va phan cong chuyen khac.
 void Engine::processCurrentStop(Trip& trip){
     const Route* route=routeById(trip.routeId);if(!route||route->stops.empty())return;
     const std::string stationId=route->stops.at(trip.currentIndex).stationId;
@@ -691,14 +691,14 @@ ImportResult Engine::importCsv(const std::string& csvText){
 }
 std::vector<QueueEntry> Engine::waitingAt(const std::string& stationId)const{std::vector<QueueEntry> v;for(const auto&e:waiting_)if(e.stationId==stationId)v.push_back(e);
     if(queueMode_==QueueMode::FIFO)std::sort(v.begin(),v.end(),[](const auto&a,const auto&b){return a.registrationSeq<b.registrationSeq;});
-    else std::sort(v.begin(),v.end(),[](const auto&a,const auto&b){int pa=std::max(0,a.basePriority-a.boost),pb=std::max(0,b.basePriority-b.boost);return pa!=pb?pa<pb:a.registrationSeq<b.registrationSeq;});
+    else std::sort(v.begin(),v.end(),[](const auto&a,const auto&b){int pa=std::max(1,a.basePriority-a.boost),pb=std::max(1,b.basePriority-b.boost);return pa!=pb?pa<pb:a.registrationSeq<b.registrationSeq;});
     return v;}
 std::vector<Passenger> Engine::passengersOn(const std::string& tripId)const{std::vector<Passenger> v;for(const auto&p:onboard_)if(p.tripId==tripId)v.push_back(p);return v;}
 std::string toString(TripStatus s){switch(s){case TripStatus::Scheduled:return"SCHEDULED";case TripStatus::Moving:return"MOVING";case TripStatus::Arrived:return"ARRIVED";case TripStatus::Stopped:return"STOPPED";case TripStatus::Congested:return"CONGESTED";}return"UNKNOWN";}
 std::string toString(PersonType t){switch(t){case PersonType::FacultyStaff:return"FACULTY";case PersonType::DisabledStudent:return"DISABLED";case PersonType::FinalYearStudent:return"FINAL_YEAR";case PersonType::OtherStudent:return"STUDENT";}return"UNKNOWN";}
 std::string toString(QueueMode m){return m==QueueMode::FIFO?"FIFO":"PRIORITY";}
 std::string Engine::stationsJson()const{
-    std::ostringstream o;o<<"[";bool first=true;for(const auto&[id,s]:stations_){if(!first)o<<",";first=false;o<<"{\"id\":\""<<jsonEscape(id)<<"\",\"name\":\""<<jsonEscape(s.name)<<"\",\"campus\":\""<<jsonEscape(s.campus)<<"\",\"x\":"<<s.x<<",\"y\":"<<s.y<<",\"waiting\":[";auto q=waitingAt(id);for(std::size_t i=0;i<q.size();++i){if(i)o<<",";const Person*p=personById(q[i].personId);o<<"{\"personId\":\""<<jsonEscape(q[i].personId)<<"\",\"name\":\""<<jsonEscape(p?p->name:"")<<"\",\"assignedTripId\":\""<<jsonEscape(q[i].assignedTripId)<<"\",\"destination\":\""<<jsonEscape(q[i].destinationStationId)<<"\",\"priority\":"<<std::max(0,q[i].basePriority-q[i].boost)<<"}";}o<<"]}";}o<<"]";return o.str();
+    std::ostringstream o;o<<"[";bool first=true;for(const auto&[id,s]:stations_){if(!first)o<<",";first=false;o<<"{\"id\":\""<<jsonEscape(id)<<"\",\"name\":\""<<jsonEscape(s.name)<<"\",\"campus\":\""<<jsonEscape(s.campus)<<"\",\"x\":"<<s.x<<",\"y\":"<<s.y<<",\"waiting\":[";auto q=waitingAt(id);for(std::size_t i=0;i<q.size();++i){if(i)o<<",";const Person*p=personById(q[i].personId);o<<"{\"personId\":\""<<jsonEscape(q[i].personId)<<"\",\"name\":\""<<jsonEscape(p?p->name:"")<<"\",\"assignedTripId\":\""<<jsonEscape(q[i].assignedTripId)<<"\",\"destination\":\""<<jsonEscape(q[i].destinationStationId)<<"\",\"priority\":"<<std::max(1,q[i].basePriority-q[i].boost)<<"}";}o<<"]}";}o<<"]";return o.str();
 }
 std::string Engine::dashboardJson()const{
     std::ostringstream o;o<<"{\"mode\":\""<<toString(queueMode_)<<"\",\"automatic\":"<<(autoRun_?"true":"false")<<",\"latestLogSeq\":"<<logSeq_<<",\"simStepCount\":"<<simStepCount_<<",\"stations\":"<<stationsJson()<<",\"trips\":[";

@@ -38,7 +38,7 @@ struct Trip {
     std::vector<int> delayByStop;
 };
 struct Person { std::string id, name; PersonType type = PersonType::OtherStudent; bool disabled = false, finalYear = false; };
-struct QueueEntry { std::string personId, stationId, assignedTripId, destinationStationId; int basePriority = 3, boost = 0; std::uint64_t registrationSeq = 0; };
+struct QueueEntry { std::string personId, stationId, assignedTripId, destinationStationId; int basePriority = 4, boost = 0; std::uint64_t registrationSeq = 0; };
 struct Passenger { std::string personId, tripId, destinationStationId; };
 struct TrafficEvent {
     std::string stationId;

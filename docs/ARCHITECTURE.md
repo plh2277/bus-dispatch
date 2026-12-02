@@ -22,7 +22,7 @@ Hệ thống được thiết kế theo mô hình **Client–Server cục bộ k
 
 ### Độ phức tạp các nghiệp vụ chính trong `Engine` (`engine.cpp`)
 
-- **`priorityFor(person)`**: `O(1)` — tính mức ưu tiên nhỏ nhất (cao nhất) trên tất cả nhóm đối tượng mà hành khách thuộc về (`FACULTY=0`, `DISABLED=1`, `FINAL_YEAR=2`, `STUDENT=3`).
+- **`priorityFor(person)`**: `O(1)` — tính mức ưu tiên nhỏ nhất (cao nhất) trên tất cả nhóm đối tượng mà hành khách thuộc về (`FACULTY=1`, `DISABLED=2`, `FINAL_YEAR=3`, `STUDENT=4`).
 - **`processCurrentStop(tripIndex)`**: `O(P + W log W)` ở chế độ Priority (hoặc `O(P + W)` ở chế độ FIFO), với `P` là số hành khách đang trên xe và `W` là kích thước hàng đợi chờ.
 - **`etaMinutes(tripId, stationId)`**: `O(S)` — tra cứu chuyến bằng bảng băm `O(1)` trung bình và cộng dồn thời gian di chuyển + độ trễ `delayByStop` dọc vòng tuyến dài `S` trạm.
 - **`reportTraffic(stationId, delayMinutes)`**: `O(T * S)` với `T` chuyến xe và `S` trạm mỗi tuyến — cập nhật `delayByStop` cho mọi chuyến đi qua cơ sở bị kẹt, chuyển chuyến đang chạy trực tiếp vào trạm đó sang `CONGESTED`, và ghi bản ghi vào `traffic_` kèm danh sách chuyến bị ảnh hưởng.
