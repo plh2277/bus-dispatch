@@ -40,7 +40,9 @@ Giao diện giữ nguyên cấu trúc **Split-Canvas 2 cột** với thanh đi�
 | Viên thuốc tab đang chọn | `--surface-pill-active` | `#24334f` | `#ffffff` |
 | Kính mờ nổi trên bản đồ/toast | `--surface-glass` | `rgba(17, 23, 38, 0.88)` | `rgba(252, 252, 251, 0.92)` |
 | Viền mảnh / Viền nhấn | `--border-subtle` / `--border-strong` | `#233049` / `#354868` | `#e2e0d8` / `#c7c4b8` |
-| Chữ chính / Phụ / Mờ | `--text-primary` / `--text-secondary` / `--text-muted` | `#f3f6fc` / `#a3b1c6` / `#75859e` | `#18181b` / `#3f3f46` / `#6b6b76` |
+| Chữ chính / Phụ / Mờ | `--text-primary` / `--text-secondary` / `--text-muted` | `#f3f6fc` / `#a3b1c6` / `#8292ab` | `#18181b` / `#3f3f46` / `#6b6b76` |
+| Ô biểu tượng thương hiệu | `--brand-bg` / `--brand-border` / `--brand-ink` | `#13232c` / `#254852` / `#5eead4` | `#e8f1ef` / `#b8d5cf` / `#0d5e58` |
+| Nút hành động (WCAG AA) | `--btn-primary-bg` / `--btn-danger-bg` | `#0f766e` / `#e11d48` (chữ `#ffffff`) | `#0f766e` / `#be123c` (chữ `#ffffff`) |
 
 ### 2.2. Màu Ngữ nghĩa Trạng thái & Bảng màu Tuyến CVD-Safe
 

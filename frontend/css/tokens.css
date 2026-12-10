@@ -31,9 +31,8 @@
 
   /* Dark Mode Chrome & Surface Ramp (Deep Obsidian Editorial) */
   --bg-canvas: #0a0e17;
-  --bg-canvas-glow: radial-gradient(circle at 18% 0%, rgba(20, 184, 166, 0.08), transparent 42%),
-                    radial-gradient(circle at 88% 8%, rgba(59, 130, 246, 0.07), transparent 40%);
-  --bg-header: rgba(13, 18, 29, 0.86);
+  --bg-canvas-glow: none;
+  --bg-header: rgba(13, 18, 29, 0.9);
   --surface-1: #111726;
   --surface-2: #172033;
   --surface-3: #1f2b42;
@@ -45,16 +44,29 @@
   --border-strong: #354868;
   --ring-focus: rgba(20, 184, 166, 0.45);
 
-  /* Ink Hierarchy (Contrast >= 4.8:1 on surface-1/2) */
+  /* Ink Hierarchy (Contrast >= 5.0:1 on surface-1/2) */
   --text-primary: #f3f6fc;
   --text-secondary: #a3b1c6;
-  --text-muted: #75859e;
+  --text-muted: #8292ab;
+
+  /* Brand Identity Tile (Restrained solid surface tint + hairline border, no gradient/glow) */
+  --brand-bg: #13232c;
+  --brand-border: #254852;
+  --brand-ink: #5eead4;
 
   /* Fixed Semantic Status Palette (Dark) */
   --accent-primary: #14b8a6;
   --accent-primary-hover: #0d9488;
   --accent-primary-soft: rgba(20, 184, 166, 0.16);
   --accent-primary-text: #5eead4;
+
+  /* WCAG AA Button Surfaces (>= 4.7:1 with #ffffff ink) */
+  --btn-primary-bg: #0f766e;
+  --btn-primary-hover: #0d5e58;
+  --btn-primary-ink: #ffffff;
+  --btn-danger-bg: #e11d48;
+  --btn-danger-hover: #be123c;
+  --btn-danger-ink: #ffffff;
 
   --accent-info: #60a5fa;
   --accent-info-soft: rgba(96, 165, 250, 0.16);
@@ -120,9 +132,8 @@
 /* Warm Editorial Light Mode (baoyu-design #fcfcfb paper ramp) */
 html[data-theme="light"] {
   --bg-canvas: #f7f7f4;
-  --bg-canvas-glow: radial-gradient(circle at 15% 0%, rgba(13, 148, 136, 0.06), transparent 40%),
-                    radial-gradient(circle at 85% 5%, rgba(37, 99, 235, 0.05), transparent 38%);
-  --bg-header: rgba(252, 252, 251, 0.9);
+  --bg-canvas-glow: none;
+  --bg-header: rgba(252, 252, 251, 0.94);
   --surface-1: #fcfcfb;
   --surface-2: #f3f3ee;
   --surface-3: #e8e7e0;
@@ -138,10 +149,23 @@ html[data-theme="light"] {
   --text-secondary: #3f3f46;
   --text-muted: #6b6b76;
 
+  /* Brand Identity Tile (Warm alabaster-veridian tint + subtle hairline border) */
+  --brand-bg: #e8f1ef;
+  --brand-border: #b8d5cf;
+  --brand-ink: #0d5e58;
+
   --accent-primary: #0d9488;
   --accent-primary-hover: #0f766e;
   --accent-primary-soft: rgba(13, 148, 136, 0.12);
   --accent-primary-text: #0f766e;
+
+  /* WCAG AA Button Surfaces */
+  --btn-primary-bg: #0f766e;
+  --btn-primary-hover: #0d5e58;
+  --btn-primary-ink: #ffffff;
+  --btn-danger-bg: #be123c;
+  --btn-danger-hover: #9f1239;
+  --btn-danger-ink: #ffffff;
 
   --accent-info: #2563eb;
   --accent-info-soft: rgba(37, 99, 235, 0.11);
