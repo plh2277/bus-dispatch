@@ -34,19 +34,12 @@ std::string trim(std::string s) {
     s.erase(s.begin(), std::find_if(s.begin(), s.end(), notSpace));
     s.erase(std::find_if(s.rbegin(), s.rend(), notSpace).base(), s.end()); return s;
 }
-std::string currentClockTime() {
-    const auto now = std::chrono::system_clock::now();
-    const std::time_t tt = std::chrono::system_clock::to_time_t(now);
-    std::tm tmBuf{};
-#ifdef _WIN32
-    localtime_s(&tmBuf, &tt);
-#else
-    localtime_r(&tt, &tmBuf);
-#endif
+std::string simulationClockTime(std::uint64_t elapsed) {
+    const auto total = 18000 + elapsed;
     std::ostringstream o;
-    o << std::setw(2) << std::setfill('0') << tmBuf.tm_hour << ":"
-      << std::setw(2) << std::setfill('0') << tmBuf.tm_min << ":"
-      << std::setw(2) << std::setfill('0') << tmBuf.tm_sec;
+    o << "Ngày " << total / 86400 + 1 << " · " << std::setfill('0')
+      << std::setw(2) << total / 3600 % 24 << ":"
+      << std::setw(2) << total / 60 % 60 << ":" << std::setw(2) << total % 60;
     return o.str();
 }
 struct QueueBefore {
@@ -71,7 +64,7 @@ void Engine::recordEvent(const std::string& type, const std::string& message,
                          const std::string& tripId, const std::string& busId,
                          const std::string& routeId, const std::string& stationId,
                          const std::string& status) {
-    simEvents_.push_back({++logSeq_, currentClockTime(), type, tripId, busId, routeId, stationId, message, status});
+    simEvents_.push_back({++logSeq_, simulationClockTime(simElapsedSeconds_), type, tripId, busId, routeId, stationId, message, status});
     if (simEvents_.size() > 300) {
         simEvents_.erase(simEvents_.begin(), simEvents_.begin() + static_cast<std::ptrdiff_t>(simEvents_.size() - 300));
     }
@@ -247,7 +240,7 @@ bool Engine::migrateLegacyDemoRoutes(std::string* error) {
         const int offset=destination<0?-1:(destination-static_cast<int>(trip->currentIndex)+count)%count;
         if(offset<=0)passenger.destinationStationId=route->stops.at((trip->currentIndex+1)%route->stops.size()).stationId;
     }
-    for(auto& entry:waiting_){entry.assignedTripId.clear();entry.destinationStationId.clear();}
+    for(auto& entry:waiting_){entry.assignedTripId.clear();}
     assignUnassignedWaiting();
     return true;
 }
@@ -287,8 +280,9 @@ bool Engine::addTrip(const Trip& t, std::string* error) {
     if (t.id.empty() || tripById(t.id)) { if (error) *error = "Mã chuyến trống hoặc đã tồn tại."; return false; }
     const Bus* b=busById(t.busId); const Route* r=routeById(t.routeId);
     if (!b || !r) { if (error) *error = "Xe hoặc tuyến không tồn tại."; return false; }
-    if (!validTime(t.departureTime) || t.freeSeats < 0 || t.freeSeats > b->capacity) { if (error) *error = "Giờ khởi hành hoặc số ghế trống không hợp lệ."; return false; }
-    Trip copy=t;
+    if (!validTime(t.departureTime)) { if (error) *error = "Giờ khởi hành hoặc số ghế trống không hợp lệ."; return false; }
+    for (const auto& existing : trips_) if (existing.busId == t.busId) { if(error)*error="Xe "+t.busId+" đã được phân công chuyến "+existing.id+"."; return false; }
+    Trip copy=t; copy.freeSeats=b->capacity;
     if (copy.schoolCode.empty()) copy.schoolCode=defaultSchoolCode();
     if (!validSchoolCode(copy.schoolCode)) { if (error) *error = "Mã trường không tồn tại: " + copy.schoolCode; return false; }
     copy.currentIndex=std::min(copy.currentIndex, r->stops.size()-1); copy.startIndex=copy.currentIndex;
@@ -298,13 +292,14 @@ bool Engine::addTrip(const Trip& t, std::string* error) {
 bool Engine::updateTrip(const std::string& id, const Trip& u, std::string* error) {
     Trip* t=tripById(id); if (!t) { if(error)*error="Không tìm thấy chuyến xe."; return false; }
     const Bus* b=busById(u.busId); const Route* r=routeById(u.routeId);
-    if (!b||!r||!validTime(u.departureTime)||u.freeSeats<0||u.freeSeats>b->capacity) { if(error)*error="Dữ liệu cập nhật không hợp lệ."; return false; }
+    if (!b||!r||!validTime(u.departureTime)) { if(error)*error="Dữ liệu cập nhật không hợp lệ."; return false; }
+    for (const auto& existing : trips_) if (existing.id != id && existing.busId == u.busId) { if(error)*error="Xe "+u.busId+" đã được phân công chuyến "+existing.id+"."; return false; }
     const int onboardCount = static_cast<int>(passengersOn(id).size());
     if (onboardCount > b->capacity) { if(error)*error="Sức chứa xe mới nhỏ hơn số hành khách đang trên xe."; return false; }
     const bool wasStarted = t->started;
     const bool routeChanged = (t->routeId != u.routeId);
     t->busId=u.busId; t->routeId=u.routeId; t->departureTime=u.departureTime;
-    t->freeSeats = std::min(u.freeSeats, b->capacity - onboardCount);
+    t->freeSeats = b->capacity - onboardCount;
     if (!wasStarted) {
         t->currentIndex=0; t->startIndex=0; t->status=TripStatus::Scheduled; t->started=false;
         t->secondsToNextStop=0; t->segmentDurationSeconds=0; t->dwellRemaining=0; t->rotationPending=false; t->completedLaps=0;
@@ -324,14 +319,14 @@ bool Engine::updateTrip(const std::string& id, const Trip& u, std::string* error
             if (destIdx <= 0) p.destinationStationId = r->stops.at(1 % r->stops.size()).stationId;
         }
     }
-    for (auto& q:waiting_) if(q.assignedTripId==id) { q.assignedTripId.clear(); q.destinationStationId.clear(); assignEntry(q,id); }
+    for (auto& q:waiting_) if(q.assignedTripId==id) { q.assignedTripId.clear();  assignEntry(q,id); }
     assignUnassignedWaiting();
     return true;
 }
 bool Engine::deleteTrip(const std::string& id, std::string* error) {
     Trip* t=tripById(id); if(!t){if(error)*error="Không tìm thấy chuyến xe.";return false;}
     if(!passengersOn(id).empty()){if(error)*error="Không thể xóa chuyến đang có hành khách trên xe.";return false;}
-    for(auto& q:waiting_) if(q.assignedTripId==id){q.assignedTripId.clear();q.destinationStationId.clear();assignEntry(q,id);}
+    for(auto& q:waiting_) if(q.assignedTripId==id){q.assignedTripId.clear();assignEntry(q,id);}
     trips_.erase(std::remove_if(trips_.begin(),trips_.end(),[&](const Trip& x){return x.id==id;}),trips_.end()); rebuildIndices(); return true;
 }
 bool Engine::addPerson(const Person& p, std::string* error) {
@@ -349,21 +344,30 @@ std::vector<std::size_t> Engine::eligibleTripIndices(const std::string& stationI
     return out;
 }
 bool Engine::assignEntry(QueueEntry& e, const std::string& excludeTrip) {
-    auto choices=eligibleTripIndices(e.stationId,excludeTrip); if(choices.empty()){e.assignedTripId.clear();e.destinationStationId.clear();return false;}
-    std::uniform_int_distribution<std::size_t> pickTrip(0,choices.size()-1); const Trip& t=trips_[choices[pickTrip(rng_)]]; const Route* r=routeById(t.routeId);
-    int start=r->stops.indexOf([&](const Stop& s){return s.stationId==e.stationId;}); if(start<0)return false;
-    std::vector<std::string> destinations;
-    for(std::size_t k=1;k<r->stops.size();++k)destinations.push_back(r->stops.at((static_cast<std::size_t>(start)+k)%r->stops.size()).stationId);
-    if(destinations.empty()){e.assignedTripId.clear();e.destinationStationId.clear();return false;}
-    std::uniform_int_distribution<std::size_t> pickDest(0,destinations.size()-1);
-    e.assignedTripId=t.id; e.destinationStationId=destinations[pickDest(rng_)]; return true;
+    auto choices=eligibleTripIndices(e.stationId,excludeTrip);
+    e.assignedTripId.clear();
+    if(e.destinationStationId.empty()) {
+        std::vector<std::string> destinations;
+        for(auto i:choices){const auto* r=routeById(trips_[i].routeId);for(size_t k=0;k<r->stops.size();++k){auto d=r->stops.at(k).stationId;if(d!=e.stationId)destinations.push_back(d);}}
+        if(destinations.empty())return false;
+        e.destinationStationId=destinations[std::uniform_int_distribution<size_t>(0,destinations.size()-1)(rng_)];
+    }
+    const Trip* best=nullptr; int bestEta=0;
+    for(auto i:choices){const auto& t=trips_[i];const auto* r=routeById(t.routeId);
+        if(r->stops.indexOf([&](const Stop& st){return st.stationId==e.destinationStationId;})<0)continue;
+        int eta=etaMinutes(t.id,e.stationId);if(eta<0)continue;
+        if(!best || (t.freeSeats>0 && best->freeSeats<=0) || ((t.freeSeats>0)==(best->freeSeats>0) && (eta<bestEta || (eta==bestEta && t.freeSeats>best->freeSeats)))){best=&t;bestEta=eta;}
+    }
+    if(!best)return false;
+    e.assignedTripId=best->id;return true;
 }
 void Engine::assignUnassignedWaiting(){for(auto& e:waiting_)if(e.assignedTripId.empty())assignEntry(e);}
-bool Engine::registerWaiting(const std::string& personId,const std::string& stationId,std::string* error){
+bool Engine::registerWaiting(const std::string& personId,const std::string& stationId,std::string* error,const std::string& destination){
+    if(!destination.empty() && (destination==stationId || !stations_.count(destination))){if(error)*error="Điểm đến không hợp lệ.";return false;}
     const Person* p=personById(personId); if(!p){if(error)*error="Không tìm thấy mã sinh viên/nhân sự.";return false;}
     if(!stations_.count(stationId)){if(error)*error="Trạm không tồn tại.";return false;}
     if(std::any_of(waiting_.begin(),waiting_.end(),[&](const QueueEntry& e){return e.personId==personId;})||std::any_of(onboard_.begin(),onboard_.end(),[&](const Passenger& x){return x.personId==personId;})){if(error)*error="Người này đã đăng ký chờ hoặc đang ở trên xe.";return false;}
-    QueueEntry e; e.personId=personId;e.stationId=stationId;e.basePriority=priorityFor(*p);e.registrationSeq=++registrationSeq_;assignEntry(e);waiting_.push_back(e);return true;
+    QueueEntry e; e.personId=personId;e.stationId=stationId;e.destinationStationId=destination;e.basePriority=priorityFor(*p);e.registrationSeq=++registrationSeq_;assignEntry(e);waiting_.push_back(e);return true;
 }
 bool Engine::cancelWaiting(const std::string& personId){auto n=waiting_.size();waiting_.erase(std::remove_if(waiting_.begin(),waiting_.end(),[&](const QueueEntry& e){return e.personId==personId;}),waiting_.end());return waiting_.size()!=n;}
 bool Engine::preloadPassenger(const std::string& personId,const std::string& tripId,const std::string& destinationStationId,std::string* error){
@@ -399,20 +403,21 @@ void Engine::processCurrentStop(Trip& trip){
     } else {
         BinaryHeap<QueueEntry,QueueBefore> heap;for(const auto&e:candidates)heap.push(e);candidates.clear();QueueEntry item;while(heap.pop(item))candidates.push_back(item);
     }
-    std::unordered_set<std::string> boarded;
+    std::vector<std::string> boarded;
     for(const auto& candidate:candidates){if(trip.freeSeats<=0)break;
         auto it=std::find_if(waiting_.begin(),waiting_.end(),[&](const QueueEntry& e){return e.personId==candidate.personId;});
         if(it==waiting_.end())continue;
-        onboard_.push_back({it->personId,trip.id,it->destinationStationId});boarded.insert(it->personId);waiting_.erase(it);--trip.freeSeats;
+        onboard_.push_back({it->personId,trip.id,it->destinationStationId});boarded.push_back(it->personId);waiting_.erase(it);--trip.freeSeats;
     }
     if(!boarded.empty()){
-        recordEvent("PASSENGER_BOARD","Xe "+trip.id+" đón "+std::to_string(boarded.size())+" hành khách tại trạm "+stationId+".",trip.id,trip.busId,trip.routeId,stationId,toString(trip.status));
+        std::string ids;for(const auto& id:boarded){if(!ids.empty())ids+=", ";ids+=id;}
+        recordEvent("PASSENGER_BOARD","Xe "+trip.id+" đón "+std::to_string(boarded.size())+" hành khách tại trạm "+stationId+". Thứ tự lên xe: "+ids+".",trip.id,trip.busId,trip.routeId,stationId,toString(trip.status));
     }
     if(alightedCount>0||!boarded.empty()){
         recordEvent("SEATS_UPDATED","Cập nhật ghế trống "+trip.id+": còn "+std::to_string(trip.freeSeats)+" ghế trống.",trip.id,trip.busId,trip.routeId,stationId,"FREE_"+std::to_string(trip.freeSeats));
     }
     // Anyone assigned to this bus but left behind is promoted and re-assigned.
-    for(auto& e:waiting_)if(e.stationId==stationId&&e.assignedTripId==trip.id){e.boost=std::min(3,e.boost+1);e.assignedTripId.clear();e.destinationStationId.clear();assignEntry(e,trip.id);}
+    for(auto& e:waiting_)if(e.stationId==stationId&&e.assignedTripId==trip.id){const int before=std::max(1,e.basePriority-e.boost);e.boost=std::min(3,e.boost+1);e.assignedTripId.clear();assignEntry(e,trip.id);recordEvent("PASSENGER_BOOST",e.personId+" lỡ chuyến "+trip.id+": ưu tiên "+std::to_string(before)+" → "+std::to_string(std::max(1,e.basePriority-e.boost))+"; "+(e.assignedTripId.empty()?"chờ phân công":e.assignedTripId),trip.id,trip.busId,trip.routeId,stationId,"WAITING");}
 }
 
 bool Engine::startTrip(const std::string& tripId,std::string* error){Trip* t=tripById(tripId);if(!t){if(error)*error="Không tìm thấy chuyến xe.";return false;}if(t->started){if(error)*error="Chuyến xe đã khởi hành.";return false;}
@@ -423,7 +428,8 @@ bool Engine::startTrip(const std::string& tripId,std::string* error){Trip* t=tri
     recordEvent("TRIP_STOPPED","Chuyến "+t->id+" khởi động tại trạm "+st+", dừng "+std::to_string(t->lastDwellSeconds)+"s.",t->id,t->busId,t->routeId,st,"STOPPED");
     return true;
 }
-int Engine::startAllScheduledTrips(){int started=0;std::vector<std::string> ids;for(const auto& t:trips_)if(!t.started)ids.push_back(t.id);for(const auto& id:ids)if(startTrip(id))++started;return started;}
+static int departureSeconds(const std::string& time){auto pos=time.size()-5;return std::stoi(time.substr(pos,2))*3600+std::stoi(time.substr(pos+3,2))*60;}
+int Engine::startAllScheduledTrips(){int started=0;std::vector<std::string> ids;for(const auto& t:trips_)if(!t.started && static_cast<std::uint64_t>(departureSeconds(t.departureTime))<=18000+simElapsedSeconds_)ids.push_back(t.id);for(const auto& id:ids)if(startTrip(id))++started;return started;}
 void Engine::rotateBusVehicle(const std::string& busId){Bus* b=busById(busId);if(!b||b->replacementPlates.size()<2)return;b->plateCursor=(b->plateCursor+1)%b->replacementPlates.size();b->plate=b->replacementPlates[b->plateCursor];++b->replacementCount;recordEvent("VEHICLE_ROTATE","Đổi biển số dự phòng cho xe "+busId+" → "+b->plate+".","",busId,"","","ROTATED");}
 bool Engine::arriveAtNextStation(const std::string& tripId,std::string* error){Trip* t=tripById(tripId);if(!t){if(error)*error="Không tìm thấy chuyến xe.";return false;}if(!t->started||(t->status!=TripStatus::Moving&&t->status!=TripStatus::Congested)){if(error)*error="Xe chưa ở trạng thái đang di chuyển.";return false;}
     const Route* r=routeById(t->routeId);t->currentIndex=(t->currentIndex+1)%r->stops.size();t->segmentDurationSeconds=0;t->status=TripStatus::Arrived;
@@ -434,13 +440,15 @@ bool Engine::arriveAtNextStation(const std::string& tripId,std::string* error){T
     recordEvent("TRIP_STOPPED","Xe "+t->id+" chuyển trạng thái dừng ("+std::to_string(t->lastDwellSeconds)+"s) tại trạm "+st+".",t->id,t->busId,t->routeId,st,"STOPPED");
     return true;
 }
-void Engine::tickSeconds(int seconds){if(seconds<=0)return;
-    ++simStepCount_;
+void Engine::tickSeconds(int seconds, bool reportStep){if(seconds<=0)return;
+    startAllScheduledTrips();
+    if(reportStep) ++simStepCount_;
     const std::size_t onboardBefore=onboard_.size();
     const std::uint64_t stepSeq=logSeq_+1;
-    recordEvent("STEP_START","Bước mô phỏng #"+std::to_string(simStepCount_)+" (+"+std::to_string(seconds)+"s).","","","","","STEP");
+    if(reportStep) recordEvent("STEP_START","Bước mô phỏng #"+std::to_string(simStepCount_)+" (+"+std::to_string(seconds)+"s).","","","","","STEP");
     int statusChanges=0;
     for(int second=0;second<seconds;++second){
+    startAllScheduledTrips(); ++simElapsedSeconds_;
     for(auto jamIt=activeStationJamSeconds_.begin();jamIt!=activeStationJamSeconds_.end();){
         if(jamIt->second>1){--jamIt->second;++jamIt;}
         else{
@@ -510,9 +518,10 @@ void Engine::tickSeconds(int seconds){if(seconds<=0)return;
     summary<<" · "<<onboard_.size()<<" trên xe, "<<waiting_.size()<<" chờ";
     if(onboardDelta!=0)summary<<" ("<<(onboardDelta>0?"+":"")<<onboardDelta<<" khách)";
     if(statusChanges>0)summary<<" · "<<statusChanges<<" chuyển trạng thái";
-    for(auto it=simEvents_.rbegin();it!=simEvents_.rend();++it){
+    if(reportStep) for(auto it=simEvents_.rbegin();it!=simEvents_.rend();++it){
         if(it->seq==stepSeq){it->message=summary.str();break;}
     }
+    startAllScheduledTrips();
 }
 int Engine::offsetToStop(const Trip& trip,std::size_t stopIndex)const{const Route*r=routeById(trip.routeId);if(!r||r->stops.empty())return -1;int n=static_cast<int>(r->stops.size());int d=(static_cast<int>(stopIndex)-static_cast<int>(trip.currentIndex)+n)%n;if(d==0&&(trip.status==TripStatus::Moving||trip.status==TripStatus::Congested||trip.status==TripStatus::Stopped||trip.status==TripStatus::Arrived))d=n;return d;}
 int Engine::activeJamSecondsAt(const std::string& stationId)const{
@@ -541,9 +550,9 @@ int Engine::etaMinutes(const std::string& tripId,const std::string& stationId)co
     const Trip*t=tripById(tripId);if(!t)return -1;const Route*r=routeById(t->routeId);if(!r)return -1;
     int target=r->stops.indexOf([&](const Stop&s){return s.stationId==stationId;});if(target<0)return -1;
     int offset=offsetToStop(*t,static_cast<std::size_t>(target));if(offset<0)return -1;
-    if(!t->started&&offset==0)return 0;
+    
     const std::size_t n=r->stops.size();
-    long long total=0;
+    long long total=t->started?0:std::max(0LL,static_cast<long long>(departureSeconds(t->departureTime))-18000LL-static_cast<long long>(simElapsedSeconds_));
     auto stopDelaySec=[&](std::size_t stopIdx,long long travelBeforeEntry,bool alreadyOnApproach)->long long{
         long long queued=(stopIdx<t->delayByStop.size())?static_cast<long long>(t->delayByStop[stopIdx])*60LL:0LL;
         if(alreadyOnApproach)return queued;
@@ -631,7 +640,7 @@ std::vector<EtaResult> Engine::reportTraffic(const std::string& stationId,int de
         affected.push_back({t.id,etaMinutes(t.id,stationId)});
         affectedTripIds.push_back(t.id);
     }
-    traffic_.push_back({stationId,delayMinutes,++eventSeq_,currentClockTime(),affectedTripIds});
+    traffic_.push_back({stationId,delayMinutes,++eventSeq_,simulationClockTime(simElapsedSeconds_),affectedTripIds});
     recordEvent("TRAFFIC_REPORTED","Ghi nhận kẹt xe tại trạm "+stationId+" (+"+std::to_string(delayMinutes)+" phút), cập nhật ETA cho "+std::to_string(affected.size())+" chuyến.","","","",stationId,"TRAFFIC");
     return affected;
 }
@@ -698,10 +707,10 @@ std::string toString(TripStatus s){switch(s){case TripStatus::Scheduled:return"S
 std::string toString(PersonType t){switch(t){case PersonType::FacultyStaff:return"FACULTY";case PersonType::DisabledStudent:return"DISABLED";case PersonType::FinalYearStudent:return"FINAL_YEAR";case PersonType::OtherStudent:return"STUDENT";}return"UNKNOWN";}
 std::string toString(QueueMode m){return m==QueueMode::FIFO?"FIFO":"PRIORITY";}
 std::string Engine::stationsJson()const{
-    std::ostringstream o;o<<"[";bool first=true;for(const auto&[id,s]:stations_){if(!first)o<<",";first=false;o<<"{\"id\":\""<<jsonEscape(id)<<"\",\"name\":\""<<jsonEscape(s.name)<<"\",\"campus\":\""<<jsonEscape(s.campus)<<"\",\"x\":"<<s.x<<",\"y\":"<<s.y<<",\"waiting\":[";auto q=waitingAt(id);for(std::size_t i=0;i<q.size();++i){if(i)o<<",";const Person*p=personById(q[i].personId);o<<"{\"personId\":\""<<jsonEscape(q[i].personId)<<"\",\"name\":\""<<jsonEscape(p?p->name:"")<<"\",\"assignedTripId\":\""<<jsonEscape(q[i].assignedTripId)<<"\",\"destination\":\""<<jsonEscape(q[i].destinationStationId)<<"\",\"priority\":"<<std::max(1,q[i].basePriority-q[i].boost)<<"}";}o<<"]}";}o<<"]";return o.str();
+    std::ostringstream o;o<<"[";bool first=true;for(const auto&[id,s]:stations_){if(!first)o<<",";first=false;o<<"{\"id\":\""<<jsonEscape(id)<<"\",\"name\":\""<<jsonEscape(s.name)<<"\",\"campus\":\""<<jsonEscape(s.campus)<<"\",\"x\":"<<s.x<<",\"y\":"<<s.y<<",\"waiting\":[";auto q=waitingAt(id);for(std::size_t i=0;i<q.size();++i){if(i)o<<",";const Person*p=personById(q[i].personId);o<<"{\"personId\":\""<<jsonEscape(q[i].personId)<<"\",\"name\":\""<<jsonEscape(p?p->name:"")<<"\",\"assignedTripId\":\""<<jsonEscape(q[i].assignedTripId)<<"\",\"destination\":\""<<jsonEscape(q[i].destinationStationId)<<"\",\"priority\":"<<std::max(1,q[i].basePriority-q[i].boost)<<",\"basePriority\":"<<q[i].basePriority<<",\"boost\":"<<q[i].boost<<"}";}o<<"]}";}o<<"]";return o.str();
 }
 std::string Engine::dashboardJson()const{
-    std::ostringstream o;o<<"{\"mode\":\""<<toString(queueMode_)<<"\",\"automatic\":"<<(autoRun_?"true":"false")<<",\"latestLogSeq\":"<<logSeq_<<",\"simStepCount\":"<<simStepCount_<<",\"stations\":"<<stationsJson()<<",\"trips\":[";
+    std::ostringstream o;o<<"{\"mode\":\""<<toString(queueMode_)<<"\",\"automatic\":"<<(autoRun_?"true":"false")<<",\"latestLogSeq\":"<<logSeq_<<",\"simStepCount\":"<<simStepCount_<<",\"simElapsedSeconds\":"<<simElapsedSeconds_<<",\"stations\":"<<stationsJson()<<",\"trips\":[";
     for(std::size_t i=0;i<trips_.size();++i){if(i)o<<",";const auto&t=trips_[i];const Bus*b=busById(t.busId);const Route*r=routeById(t.routeId);std::string current="",next="";int nextEta=-1;double progress=0.0;int segmentTotal=0;
         if(r&&!r->stops.empty()){current=r->stops.at(t.currentIndex).stationId;std::size_t nextIndex=t.currentIndex;if(t.started)nextIndex=(t.currentIndex+1)%r->stops.size();next=r->stops.at(nextIndex).stationId;nextEta=etaMinutes(t.id,next);segmentTotal=t.segmentDurationSeconds>0?t.segmentDurationSeconds:r->stops.at(t.currentIndex).secondsToNext;if((t.status==TripStatus::Moving||t.status==TripStatus::Congested)&&segmentTotal>0)progress=std::clamp(1.0-static_cast<double>(t.secondsToNextStop)/std::max(1,segmentTotal),0.0,1.0);}
         o<<"{\"id\":\""<<jsonEscape(t.id)<<"\",\"busId\":\""<<jsonEscape(t.busId)<<"\",\"fleetNumber\":\""<<jsonEscape(t.busId)<<"\",\"plate\":\""<<jsonEscape(b?b->plate:"")<<"\",\"routeId\":\""<<jsonEscape(t.routeId)<<"\",\"schoolCode\":\""<<jsonEscape(t.schoolCode)<<"\",\"departureTime\":\""<<jsonEscape(t.departureTime)<<"\",\"freeSeats\":"<<t.freeSeats<<",\"capacity\":"<<(b?b->capacity:0)<<",\"status\":\""<<toString(t.status)<<"\",\"currentStation\":\""<<jsonEscape(current)<<"\",\"nextStation\":\""<<jsonEscape(next)<<"\",\"nextEtaMinutes\":"<<nextEta<<",\"dwellRemaining\":"<<t.dwellRemaining<<",\"secondsToNextStop\":"<<t.secondsToNextStop<<",\"segmentDurationSeconds\":"<<segmentTotal<<",\"trafficAffected\":"<<((t.status==TripStatus::Congested||std::any_of(t.delayByStop.begin(),t.delayByStop.end(),[](int delay){return delay>0;}))?"true":"false")<<",\"segmentProgress\":"<<progress<<",\"passengers\":"<<passengersOn(t.id).size()<<",\"completedLaps\":"<<t.completedLaps<<",\"rotationPending\":"<<(t.rotationPending?"true":"false")<<",\"vehicleReplacements\":"<<(b?b->replacementCount:0)<<",\"congestedSegments\":[";
@@ -798,7 +807,8 @@ std::string Engine::trafficLogJson()const{
     return o.str();
 }
 
-bool seedDemoData(Engine& e,std::string* error){
+bool seedDemoData(Engine& e,std::string* error,const std::string& scenario){
+    if(scenario!="normal" && scenario!="priority" && scenario!="starvation"){if(error)*error="Kịch bản không hợp lệ.";return false;}
     auto ok=[&](bool b,const std::string& what){if(!b&&error&&error->empty())*error=what;return b;};
     struct S { const char* id; const char* name; double x; double y; const char* campus; };
     // Five campus buildings arranged as a clean closed loop (A-B-C-D-E).
@@ -836,17 +846,39 @@ bool seedDemoData(Engine& e,std::string* error){
     for(const auto& item:fleet){
         Bus b;b.id=item.bus;b.plate=item.plate;b.capacity=25;
         const std::string plate=item.plate;
-        const std::string stem=plate.substr(0,plate.size()-2);
         const std::string suffix=plate.substr(plate.size()-2);
-        b.replacementPlates={item.plate,stem+std::to_string((std::stoi(suffix)+10)%100),stem+std::to_string((std::stoi(suffix)+20)%100),stem+std::to_string((std::stoi(suffix)+30)%100)};
+        b.replacementPlates={item.plate,std::string("60B-400.")+suffix,std::string("60B-500.")+suffix,std::string("60B-600.")+suffix};
         if(!ok(e.addBus(b,error),item.bus))return false;
-        Trip t;t.id=item.trip;t.busId=item.bus;t.routeId=item.route;t.departureTime="05:00";t.freeSeats=25;t.currentIndex=item.start;
+        if(scenario!="normal" && std::string(item.trip)!="CX-01" && !(scenario=="starvation" && std::string(item.trip)=="CX-02"))continue;
+        Trip t;t.id=item.trip;t.busId=item.bus;t.routeId=item.route;t.departureTime="05:00";t.freeSeats=25;t.currentIndex=(scenario=="starvation" && std::string(item.trip)=="CX-02")?4:item.start;
         if(!ok(e.addTrip(t,error),item.trip))return false;
     }
     // Spare vehicles remain available for CSV imports and manual expansion.
     for(int i=11;i<=13;++i){
         Bus spare;spare.id="CX"+std::to_string(i);spare.plate="60B-100."+std::to_string(i);spare.capacity=25;spare.replacementPlates={spare.plate,"60B-200."+std::to_string(i),"60B-300."+std::to_string(i)};
         if(!ok(e.addBus(spare,error),spare.id))return false;
+    }
+
+    // Dedicated fixtures: real passengers occupy seats; no artificial free-seat edits.
+    if(scenario!="normal"){
+        e.setQueueMode(QueueMode::Priority);
+        e.startAllScheduledTrips();
+        for(const auto& trip:e.trips()){
+            int count=trip.id=="CX-01"?23:24;
+            for(int i=1;i<=count;++i){
+                Person p;p.id="ON-"+trip.id+"-"+std::to_string(i);p.name="Khách trên xe "+std::to_string(i);
+                if(!e.addPerson(p,error)||!e.preloadPassenger(p.id,trip.id,"C",error))return false;
+            }
+        }
+        const std::vector<Person> demo={
+            {"DEMO-01","SV thường đến trước",PersonType::OtherStudent},
+            {"DEMO-02","SV thường đến sau",PersonType::OtherStudent},
+            {"DEMO-03","SV khuyết tật",PersonType::DisabledStudent},
+            {"DEMO-04","Giảng viên",PersonType::FacultyStaff}
+        };
+        for(const auto& p:demo)if(!e.addPerson(p,error)||!e.registerWaiting(p.id,"B",error,"C"))return false;
+        e.setAutoRun(false);
+        return true;
     }
 
     const std::vector<std::string> firstNames={"An","Bình","Chi","Dũng","Giang","Hà","Khánh","Linh","Minh","Nam","Phúc","Quân","Trang","Uyên","Việt","Yến"};

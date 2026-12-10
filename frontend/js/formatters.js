@@ -49,7 +49,7 @@ export function statusMeta(status) {
 }
 
 export function classifyDispatchCategory(type) {
-  if (type === 'PASSENGER_BOARD' || type === 'PASSENGER_ALIGHT' || type === 'SEATS_UPDATED') {
+  if (type === 'PASSENGER_BOOST' || type === 'PASSENGER_BOARD' || type === 'PASSENGER_ALIGHT' || type === 'SEATS_UPDATED') {
     return { group: 'PASSENGER', cls: 'cat-passenger', icon: '✓', label: 'Hành khách' };
   }
   if (type === 'TRAFFIC_REPORTED' || type === 'TRAFFIC_CONGESTED') {
@@ -66,6 +66,7 @@ export function formatDispatchStatus(status = '') {
   if (!s) return '';
   if (s.startsWith('FREE_')) return `Còn ${s.slice(5)} ghế trống`;
   const labels = {
+    WAITING: 'Đang chờ',
     MOVING: 'Đang chạy',
     STOPPED: 'Dừng đón',
     ARRIVED: 'Đã đến',

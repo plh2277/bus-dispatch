@@ -1,0 +1,93 @@
+g++ -std=c++17 -O2 -Wall -Wextra -Wpedantic -Ibackend/include backend/src/engine.cpp backend/src/storage.cpp backend/src/server.cpp backend/src/main.cpp -o build/bus_dispatch -lsqlite3
+g++ -std=c++17 -O2 -Wall -Wextra -Wpedantic -Ibackend/include backend/src/engine.cpp backend/src/storage.cpp backend/tests/test_main.cpp -o build/test_main -lsqlite3
+./build/test_main
+NEW01|PASS|Reject duplicate bus on same/different route, update and CSV; release on delete
+NEW02|PASS|Simulation seconds and SQLite persistence
+NEW03|PASS|Khởi hành đúng giờ mô phỏng
+TC01|PASS|Thêm chuyến xe
+TC02|PASS|Sửa chuyến xe
+TC03|PASS|Xóa chuyến xe
+TC04|PASS|Kiểm tra dữ liệu chuyến
+TC05|PASS|CSV hợp lệ có mã trường
+TC06|PASS|CSV thiếu cột mã trường hoặc sai thời gian không crash
+TC07|PASS|CSV hỗn hợp có mã trường
+TC08|PASS|Danh sách trạm theo tuyến
+TC09|PASS|Lộ trình liên kết vòng
+TC10|PASS|Hàng đợi riêng từng trạm
+TC11|PASS|Thời gian di chuyển của tuyến
+TC12|PASS|Đăng ký chờ bằng mã người
+TC13|PASS|FIFO người đến trước
+TC14|PASS|Priority Queue đúng thứ tự ưu tiên
+TC15|PASS|Cùng ưu tiên giữ thứ tự đăng ký
+TC16|PASS|Chuyển chế độ FIFO/Priority
+TC17|PASS|Chặn đăng ký chờ trùng
+TC18|PASS|Người bị bỏ lại tăng ưu tiên
+TC19|PASS|Chọn chuyến phù hợp có ETA thấp
+TC20|PASS|Chỉ gán xe có tuyến đi qua trạm chờ
+TC21|PASS|Điểm đến ngẫu nhiên nằm sau trạm lên xe
+TC22|PASS|Lưu phân công khi tiếp tục chờ
+TC23|PASS|Không có chuyến phù hợp vẫn giữ lượt chờ
+TC24|PASS|Chỉ lên đúng chuyến được phân công
+TC25|PASS|Hết chỗ thì phân công lại, giữ điểm đến
+TC26|PASS|Trình tự trạng thái xe
+TC27|PASS|Thời gian dừng nằm trong 2–18 giây
+TC28|PASS|Tự khởi hành khi hết thời gian dừng
+TC29|PASS|Xe đi đúng thứ tự trạm
+TC30|PASS|Hành khách tự xuống đúng điểm đến
+TC31|PASS|Số ghế giảm khi lên và tăng khi xuống
+TC32|PASS|Kiểm tra dữ liệu sự cố kẹt xe
+TC33|PASS|ETA tại trạm kẹt được cập nhật
+TC34|PASS|ETA trạm phía sau được cộng chậm
+TC36|PASS|Chuyến không đi qua trạm không đổi ETA
+TC37|PASS|Nhiều lần kẹt xe cộng dồn
+TC38|PASS|Dashboard cung cấp dữ liệu trạm và trạng thái
+TC39|PASS|Giao diện có cấu hình kết nối backend
+TC40|PASS|Hash Table tra cứu và xử lý va chạm
+TC41|PASS|SQLite lưu và phục hồi trạng thái
+TC42|PASS|Quy trình đăng ký đến lên xe và trả khách
+TC43|PASS|Nhiều chuyến không vượt sức chứa và không crash
+TC44|PASS|Xe hoàn tất vòng kín rồi đổi biển số
+TC45|PASS|Mạng nội khu có 5 công trình vòng kín, 3 tuyến và điểm xuất phát phân bố
+TC46|PASS|Có sẵn 5 xe hoạt động, hành khách trên xe và hàng chờ hợp lệ
+TC47|PASS|Nạp hành khách mẫu không vượt sức chứa xe
+TC48|PASS|Tất cả điểm dừng là tòa nhà hoặc giảng đường
+TC49|PASS|SQLite phục hồi đúng thời gian giữa các điểm dừng
+TC50|PASS|Xe xuất phát ở trạm giữa tuyến vẫn khép vòng tại đúng điểm xuất phát
+TC51|PASS|SQLite giữ điểm xuất phát riêng sau khi khởi động lại
+TC52|PASS|Xe chuyển sang trạng thái ĐANG KẸT khi kẹt ở đoạn kế tiếp
+TC54|PASS|SQLite lưu và phục hồi trạng thái kẹt cùng tiến độ đoạn đường
+TC55|PASS|Bản đồ dùng toàn bộ đường hai chiều và Fleet Monitor có trạng thái kẹt
+TC56|PASS|Xe dùng đúng hình học làn có mũi tên cùng chiều di chuyển
+TC57|PASS|CSV kiểm tra mã trường hợp lệ và đưa vào dữ liệu chuyến
+TC58|PASS|CSV từ chối mã trường trống hoặc không tồn tại
+TC59|PASS|SQLite lưu và phục hồi mã trường của chuyến
+TC60|PASS|Giao diện giữ nguyên điểm đón đã chọn khi dashboard tự làm mới
+TC61|PASS|CSV mẫu thực tế có cả 3 dòng hợp lệ và 3 dòng lỗi để kiểm thử
+TC62|PASS|Seed demo phân bố 5 xe qua 3 tuyến và 5 công trình vòng kín
+TC63|PASS|Nâng cấp tuyến cũ giữ chuyến và hành khách hiện hữu
+TC35|PASS|Sự cố ở trạm xa hơn trên tuyến vẫn cập nhật ETA ngay cho mọi chuyến hướng về đó
+TC53|PASS|Sự cố ở trạm đích làm chậm xe đang chạy đúng trên đoạn đường đi vào trạm, và cũng cập nhật ETA cho các xe khác hướng về trạm đó
+TC65|PASS|Xe trên đoạn khác không bị kẹt dù tuyến có ghé trạm đang xảy ra sự cố
+TC66|PASS|Xe ở đầu đoạn hướng vào trạm sự cố được ghi nhận chờ áp dụng độ trễ
+TC67|PASS|Xe đang chạy đúng đoạn vào trạm sự cố bị kẹt ngay; xe ở đoạn khác vẫn được cập nhật ETA nhưng không bị kẹt
+TC68|PASS|Sự cố A chỉ ảnh hưởng xe trên đoạn D→A, không ảnh hưởng xe đi ra khỏi A
+TC64|PASS|Nâng cấp CSDL V7 rút gọn phân bổ xe đều và giữ dữ liệu SQLite
+TC69|PASS|Bật tắt tự động chạy lưu SQLite và không reset trạng thái
+TC70|PASS|Backend phát log sự kiện thật theo thứ tự, lọc sinceSeq và giới hạn bộ nhớ
+TC71|PASS|Giao diện có đầy đủ điều khiển Sáng/Tối, Tự động chạy, Nhật ký điều phối và Toast bước mô phỏng
+TC72|PASS|Người thuộc nhiều nhóm ưu tiên (khuyết tật + năm cuối) nhận bậc ưu tiên cao hơn
+TC73|PASS|Ghế trống không thể tạo khách ảo
+TC74|PASS|Nhật ký sự cố lưu thời điểm + danh sách chuyến bị ảnh hưởng và phục hồi đúng qua SQLite
+TC75|PASS|Giao diện Split-Canvas Workbench kết hợp baoyu-design tokens, Animate UI spring motion, Nhật ký sự cố và hộp thoại xác nhận
+TC76|PASS|Cập nhật thông số chuyến đang vận hành vẫn an toàn ghế trống và hành khách trên xe
+TC77|PASS|Sự cố tại Cơ sở 1 chỉ gây kẹt đúng đoạn đi vào Cơ sở 1 cho Xe A (5->1), Xe B (2->1->5) và Xe C (3->2->1)
+TC78|PASS|Xe đứng tại Cơ sở 1 vòng lại (như CX-11) hoặc mới nhập CSV vẫn bị kẹt khi vào đoạn 5->1 trong lúc sự cố chưa kết thúc và tự thông khi hết kẹt
+TC79|PASS|SQLite bật WAL và busy_timeout xử lý ghi/đọc đồng thời không bị lỗi database is locked
+V3_CLOCK|PASS|Nhật ký theo giờ mô phỏng và qua ngày
+SUMMARY|83|0
+node frontend/tests/map-layout.test.js
+Frontend redesign layout & mapping regression: 23/23 assertions PASS
+node frontend/tests/navigation-routes.test.js
+Tabs + Inspector + Routes + Campus 1-5 regression: 12/12 assertions PASS
+node frontend/tests/select-preserve.test.js
+FRONTEND_SELECT|PASS|giữ điểm đón đang chọn qua refresh; fallback khi điểm không còn tồn tại

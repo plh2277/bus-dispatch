@@ -21,7 +21,7 @@ export async function api(path, data) {
 
 const TIME_RE = /^([01]\d|2[0-3]):[0-5]\d$|^(\d{4})-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01]) ([01]\d|2[0-3]):[0-5]\d$/;
 
-export function validateTripInput(data, buses = []) {
+export function validateTripInput(data, buses = [], trips = [], exceptTrip = "") {
   const tripId = String(data.tripId || '').trim();
   const busId = String(data.busId || '').trim();
   const routeId = String(data.routeId || '').trim();
@@ -30,11 +30,10 @@ export function validateTripInput(data, buses = []) {
 
   if (!tripId) return 'Mã chuyến không được để trống.';
   if (!busId) return 'Hãy chọn mã xe hợp lệ.';
+  const assigned = trips.find(t => t.busId === busId && t.id !== exceptTrip);
+  if (assigned) return `Xe ${busId} đã được phân công chuyến ${assigned.id}.`;
   if (!routeId) return 'Hãy chọn mã tuyến hợp lệ.';
   if (!TIME_RE.test(departureTime)) return 'Giờ khởi hành phải theo định dạng HH:MM hoặc YYYY-MM-DD HH:MM.';
-  if (!Number.isInteger(seats) || seats < 0) return 'Số ghế trống phải là số nguyên không âm.';
-  const bus = buses.find(b => b.id === busId);
-  if (bus && seats > bus.capacity) return `Số ghế trống không được vượt sức chứa xe (${bus.capacity} chỗ).`;
   return null;
 }
 
@@ -45,6 +44,7 @@ export function validateRegisterInput(data) {
   if (!personId) return 'Mã sinh viên / cán bộ không được để trống.';
   if (!name) return 'Họ và tên không được để trống.';
   if (!stationId) return 'Hãy chọn cơ sở đón xe.';
+  if (!data.destinationStationId || data.destinationStationId === stationId) return 'Hãy chọn điểm đến khác điểm đón.';
   return null;
 }
 

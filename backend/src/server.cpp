@@ -54,10 +54,19 @@ int HttpServer::run(){
     if(bind(server,reinterpret_cast<sockaddr*>(&addr),sizeof(addr))<0){std::cerr<<"Cannot bind port "<<port_<<".\n";closeSocket(server);return 1;}
     if(listen(server,32)<0){std::cerr<<"listen() failed\n";closeSocket(server);return 1;}
     std::cout<<"Bus Dispatch đang chạy tại http://127.0.0.1:"<<port_<<"\nNhấn Ctrl+C để dừng.\n";
-    auto lastTick=std::chrono::steady_clock::now();auto lastSave=lastTick;
+    int speed=20; auto lastTick=std::chrono::steady_clock::now();auto lastSave=lastTick; double pendingSeconds=0; auto lastSummary=lastTick;
+    auto advance = [&] {
+        auto now=std::chrono::steady_clock::now();
+        double elapsed=std::chrono::duration<double>(now-lastTick).count(); lastTick=now;
+        if(!engine_.autoRun()){pendingSeconds=0;return;}
+        pendingSeconds += elapsed*speed;
+        int whole=static_cast<int>(std::min(pendingSeconds,86400.0));
+        if(whole>0){bool summary=now-lastSummary>=std::chrono::seconds(1); engine_.tickSeconds(whole,summary); pendingSeconds-=whole; if(summary)lastSummary=now;}
+    };
     for(;;){
-        fd_set readSet;FD_ZERO(&readSet);FD_SET(server,&readSet);timeval timeout{1,0};
+        fd_set readSet;FD_ZERO(&readSet);FD_SET(server,&readSet);timeval timeout{0,100000};
         int ready=select(static_cast<int>(server)+1,&readSet,nullptr,nullptr,&timeout);
+        advance();
         if(ready>0&&FD_ISSET(server,&readSet)){SocketHandle client=accept(server,nullptr,nullptr);if(client!=INVALID_SOCK){std::string request;char buf[8192];std::size_t headerEnd=std::string::npos;std::size_t contentLength=0;
         while((headerEnd=request.find("\r\n\r\n"))==std::string::npos){auto n=recv(client,buf,static_cast<int>(sizeof(buf)),0);if(n<=0)break;request.append(buf,static_cast<std::size_t>(n));if(request.size()>1024*1024)break;}
         std::string out;
@@ -80,24 +89,30 @@ int HttpServer::run(){
             }
             else if(method=="POST"){
                 std::string err;bool ok=false;std::string message="Thao tác thất bại.";std::string extraJson;
-                if(path=="/api/register"){
+                if(path=="/api/scenario"){
+                    Engine next;
+                    if(seedDemoData(next,&err,field(form,"scenario")) && SqliteStore::save(next,dbPath_,&err)){
+                        engine_=std::move(next);speed=20;pendingSeconds=0;lastTick=lastSummary=std::chrono::steady_clock::now();ok=true;message="Đã nạp kịch bản; mô phỏng đang tạm dừng.";
+                    }else message=err;
+                }else if(path=="/api/register"){
                     Person p;p.id=field(form,"personId");p.name=field(form,"name");p.type=parsePersonType(field(form,"type"));p.disabled=p.type==PersonType::DisabledStudent;p.finalYear=p.type==PersonType::FinalYearStudent;
                     auto existing=std::find_if(engine_.people().begin(),engine_.people().end(),[&](const Person&x){return x.id==p.id;});if(existing==engine_.people().end())ok=engine_.addPerson(p,&err);else ok=true;
-                    if(ok) ok=engine_.registerWaiting(p.id,field(form,"stationId"),&err);
-                    message=ok?"Đã đăng ký chờ xe và phân công ngẫu nhiên nếu có chuyến phù hợp.":err;
+                    if(ok) {if(field(form,"destinationStationId").empty()){ok=false;err="Hãy chọn điểm đến.";}else ok=engine_.registerWaiting(p.id,field(form,"stationId"),&err,field(form,"destinationStationId"));}
+                    message=ok?"Đã đăng ký chờ xe và phân công nếu có chuyến phù hợp.":err;
                 }else if(path=="/api/trip/create"){
-                    Trip t;t.id=field(form,"tripId");t.busId=field(form,"busId");t.routeId=field(form,"routeId");t.departureTime=field(form,"departureTime");t.freeSeats=intField(form,"freeSeats");ok=engine_.addTrip(t,&err);if(ok){if(engine_.autoRun()){engine_.startTrip(t.id,&err);message="Đã thêm chuyến và đưa xe vào chế độ tự vận hành.";}else{message="Đã thêm chuyến mới ở trạng thái chờ khởi hành.";}}else message=err;
+                    Trip t;t.id=field(form,"tripId");t.busId=field(form,"busId");t.routeId=field(form,"routeId");t.departureTime=field(form,"departureTime");t.freeSeats=intField(form,"freeSeats");ok=engine_.addTrip(t,&err);if(ok){if(engine_.autoRun()){engine_.startAllScheduledTrips();message="Đã thêm chuyến; xe khởi hành theo lịch.";}else{message="Đã thêm chuyến mới ở trạng thái chờ khởi hành.";}}else message=err;
                 }else if(path=="/api/trip/update"){
                     Trip t;t.busId=field(form,"busId");t.routeId=field(form,"routeId");t.departureTime=field(form,"departureTime");t.freeSeats=intField(form,"freeSeats");ok=engine_.updateTrip(field(form,"tripId"),t,&err);message=ok?"Đã cập nhật chuyến xe.":err;
                 }else if(path=="/api/trip/delete"){ok=engine_.deleteTrip(field(form,"tripId"),&err);message=ok?"Đã xóa chuyến xe.":err;
                 }else if(path=="/api/start"){ok=engine_.startTrip(field(form,"tripId"),&err);message=ok?"Đã khởi động chuyến. Xe xử lý trạm hiện tại và bắt đầu thời gian dừng.":err;
                 }else if(path=="/api/arrive-next"){ok=engine_.arriveAtNextStation(field(form,"tripId"),&err);message=ok?"Đã mô phỏng xe đến trạm kế tiếp.":err;
-                }else if(path=="/api/tick"){int sec=intField(form,"seconds",1);if(sec<1||sec>86400){err="Thời gian mô phỏng phải từ 1 đến 86400 giây.";}else{engine_.tickSeconds(sec);ok=true;message="Đã tiến thời gian mô phỏng "+std::to_string(sec)+" giây.";}
-                }else if(path=="/api/autorun"){std::string val=field(form,"enabled");bool next=val.empty()?!engine_.autoRun():(val=="true"||val=="1"||val=="on");engine_.setAutoRun(next);lastTick=std::chrono::steady_clock::now();ok=true;message=next?"Đã bật tự động chạy mô phỏng.":"Đã tắt tự động chạy mô phỏng (giữ nguyên trạng thái).";
+                }else if(path=="/api/tick"){int sec=intField(form,"seconds",1);if(sec<1||sec>86400){err="Thời gian mô phỏng phải từ 1 đến 86400 giây.";}else{engine_.startAllScheduledTrips();engine_.tickSeconds(sec);lastTick=std::chrono::steady_clock::now();ok=true;message="Đã tiến thời gian mô phỏng "+std::to_string(sec)+" giây.";}
+                }else if(path=="/api/speed"){int v=intField(form,"speed",20);if(v==1||v==5||v==10||v==20||v==30||v==60){advance();speed=v;ok=true;message="Đã đổi tốc độ mô phỏng.";}else message="Tốc độ không hợp lệ.";
+                }else if(path=="/api/autorun"){std::string val=field(form,"enabled");bool next=val.empty()?!engine_.autoRun():(val=="true"||val=="1"||val=="on");engine_.setAutoRun(next);if(next)engine_.startAllScheduledTrips();lastTick=std::chrono::steady_clock::now();pendingSeconds=0;ok=true;message=next?"Đã bật tự động chạy mô phỏng.":"Đã tắt tự động chạy mô phỏng (giữ nguyên trạng thái).";
                 }else if(path=="/api/traffic"){int delay=intField(form,"delayMinutes");auto res=engine_.reportTraffic(field(form,"stationId"),delay,&err);ok=err.empty();if(ok&&!res.empty()){std::ostringstream m;m<<"Đã ghi nhận kẹt xe. ETA được cập nhật cho ";for(std::size_t i=0;i<res.size();++i){if(i)m<<", ";m<<res[i].tripId<<" ("<<res[i].minutes<<" phút)";}message=m.str();}else if(ok)message="Đã ghi nhận sự cố; hiện không có chuyến đang hướng đến trạm này.";else message=err;
                 }else if(path=="/api/mode"){std::string mode=field(form,"mode");engine_.setQueueMode(mode=="FIFO"?QueueMode::FIFO:QueueMode::Priority);ok=true;message="Đã đổi chế độ hàng đợi thành "+toString(engine_.queueMode())+".";
                 }else if(path=="/api/cancel"){ok=engine_.cancelWaiting(field(form,"personId"));message=ok?"Đã hủy đăng ký chờ.":"Không tìm thấy đăng ký chờ.";
-                }else if(path=="/api/import") {auto r=engine_.importCsv(field(form,"csv"));engine_.startAllScheduledTrips();ok=true;message="Đã nhập "+std::to_string(r.imported)+" chuyến; bỏ qua "+std::to_string(r.skipped)+" dòng lỗi. Xe hợp lệ được tự khởi động.";if(r.imported==0)message+=" Không có dòng hợp lệ.";std::ostringstream rep;rep<<",\"importReport\":{\"imported\":"<<r.imported<<",\"skipped\":"<<r.skipped<<",\"errors\":[";for(std::size_t i=0;i<r.errors.size();++i){if(i)rep<<",";rep<<"{\"line\":"<<r.errors[i].line<<",\"raw\":\""<<json(r.errors[i].raw)<<"\",\"reason\":\""<<json(r.errors[i].reason)<<"\"}";}rep<<"]}";extraJson=rep.str();
+                }else if(path=="/api/import") {auto r=engine_.importCsv(field(form,"csv"));if(engine_.autoRun())engine_.startAllScheduledTrips();ok=true;message="Đã nhập "+std::to_string(r.imported)+" chuyến; bỏ qua "+std::to_string(r.skipped)+" dòng lỗi.";message+=engine_.autoRun()?" Xe hợp lệ khởi hành theo lịch.":" Chuyến mới chờ khởi hành.";if(r.imported==0)message+=" Không có dòng hợp lệ.";std::ostringstream rep;rep<<",\"importReport\":{\"imported\":"<<r.imported<<",\"skipped\":"<<r.skipped<<",\"errors\":[";for(std::size_t i=0;i<r.errors.size();++i){if(i)rep<<",";rep<<"{\"line\":"<<r.errors[i].line<<",\"raw\":\""<<json(r.errors[i].raw)<<"\",\"reason\":\""<<json(r.errors[i].reason)<<"\"}";}rep<<"]}";extraJson=rep.str();
                 }else if(path=="/api/save"){ok=SqliteStore::save(engine_,dbPath_,&err);message=ok?"Đã lưu dữ liệu SQLite.":err;
                 }
                 if(ok){std::string saveErr;if(!SqliteStore::save(engine_,dbPath_,&saveErr)){ok=false;message+=" Tuy nhiên lưu SQLite thất bại: "+saveErr;}}
@@ -109,12 +124,7 @@ int HttpServer::run(){
         closeSocket(client);
         }}
         auto now=std::chrono::steady_clock::now();
-        if(!engine_.autoRun()){
-            lastTick=now;
-        }else{
-            auto elapsed=std::chrono::duration_cast<std::chrono::seconds>(now-lastTick).count();
-            if(elapsed>0){engine_.tickSeconds(static_cast<int>(std::min<long long>(elapsed,3600)));lastTick+=std::chrono::seconds(elapsed);}
-        }
+        advance();
         if(std::chrono::duration_cast<std::chrono::seconds>(now-lastSave).count()>=5){std::string persistError;if(!SqliteStore::save(engine_,dbPath_,&persistError))std::cerr<<"Không thể tự lưu trạng thái mô phỏng: "<<persistError<<"\n";lastSave=now;}
     }
     closeSocket(server);return 0;

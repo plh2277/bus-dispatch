@@ -186,7 +186,7 @@ function syncAutoRunUI(enabled) {
     btn.classList.toggle('is-off', !isOn);
     btn.setAttribute('aria-checked', String(isOn));
   }
-  if ($('#autoRunText')) $('#autoRunText').textContent = isOn ? 'Tự động chạy: Bật' : 'Tự động chạy: Tắt';
+  if ($('#autoRunText')) $('#autoRunText').textContent = 'Auto';
 }
 
 function syncConnectionState(connected, errMsg = '') {
@@ -491,7 +491,7 @@ function renderInspector(animate = false) {
     if (!t) { box.hidden = true; return; }
     const meta = statusMeta(t.status);
     $('#inspectorKind').textContent = `XE BUÝT · TUYẾN ${t.routeId}`;
-    $('#inspectorTitle').textContent = `${t.fleetNumber} (${t.plate})`;
+    $('#inspectorTitle').textContent = `${t.id} · Xe ${t.busId} (${t.plate})`;
     $('#inspectorBody').innerHTML = `
       <div class="inspector-row"><span>Trạng thái</span><strong>${meta.icon} ${esc(meta.label)}</strong></div>
       <div class="inspector-row"><span>Hành trình</span><strong>${esc(stationName(t.currentStation))} → ${esc(stationName(t.nextStation))}</strong></div>
@@ -511,7 +511,7 @@ function renderInspector(animate = false) {
     $('#inspectorTitle').textContent = stationName(s.id);
     $('#inspectorBody').innerHTML = `
       <div class="inspector-row"><span>Đang chờ tại cơ sở</span><strong>${s.waiting.length} hành khách</strong></div>
-      <div class="inspector-row"><span>Xe đang hướng tới</span><strong>${inbound.length ? inbound.map(t => esc(t.fleetNumber)).join(', ') : 'Chưa có'}</strong></div>
+      <div class="inspector-row"><span>Xe đang hướng tới</span><strong>${inbound.length ? inbound.map(t => esc(t.id)).join(', ') : 'Chưa có'}</strong></div>
       <div class="inspector-row"><span>Khu vực</span><strong>${esc(normalizeBackendMessage(s.campus || 'Khuôn viên nội bộ'))}</strong></div>`;
     $('#inspectorActions').innerHTML = `
       <button type="button" class="btn-primary btn-mini" data-ins-reg="${esc(s.id)}">Đăng ký chờ tại đây</button>
@@ -528,7 +528,7 @@ function renderInspector(animate = false) {
       <div class="inspector-row"><span>Lộ trình</span><strong>${esc((r.stops || []).map(stationName).join(' → '))}</strong></div>
       <div class="inspector-row"><span>Đội xe trên tuyến</span><strong>${rTrips.length} xe (${jamCount > 0 ? `${jamCount} đang kẹt` : 'ổn định'})</strong></div>`;
     $('#inspectorActions').innerHTML = `
-      ${rTrips.map(t => `<button type="button" class="btn-subtle btn-mini" data-ins-bus="${esc(t.id)}">${esc(t.fleetNumber)}</button>`).join('')}
+      ${rTrips.map(t => `<button type="button" class="btn-subtle btn-mini" data-ins-bus="${esc(t.id)}">${esc(t.id)}</button>`).join('')}
       <button type="button" class="btn-subtle btn-mini" data-ins-tab="routes">Mở tab Tuyến</button>`;
     box.hidden = false;
   } else if (kind === 'depot') {
@@ -588,9 +588,9 @@ function renderFleetList(data) {
     return `<div class="fleet-row-card${selected ? ' selected' : ''}" data-fleet-row="${esc(t.id)}" tabindex="0" role="button">
       <div class="frc-top">
         <div class="frc-title">
-          <strong>${esc(t.fleetNumber)}</strong>
+          <strong>${esc(t.id)}</strong>
           <span class="frc-route-tag">${esc(t.routeId)}</span>
-          <span class="muted-note">${esc(t.plate)}</span>
+          <span class="muted-note">Xe ${esc(t.busId)} · ${esc(t.plate)}</span>
         </div>
         <span class="status-badge ${esc(t.status)}">${meta.icon} ${esc(meta.label)}</span>
       </div>
@@ -630,7 +630,7 @@ function renderStationQueues(data) {
       ${waiting.length
         ? `<div class="queue-chips">${waiting.map(w => `
             <span class="queue-chip">
-              <b>${esc(w.personId)}</b> · ${esc(w.name)} · ưu tiên ${w.priority} · ${esc(w.assignedTripId || 'Chờ phân công')} → ${esc(stationName(w.destination))}
+              <b>${esc(w.personId)}</b> · ${esc(w.name)} · ưu tiên ${w.priority}${w.boost ? ` (gốc ${w.basePriority}, tăng ${w.boost})` : ''} · ${esc(w.assignedTripId || 'Chờ phân công')} → ${esc(stationName(w.destination))}
               <button type="button" class="queue-cancel-btn" data-cancel-person="${esc(w.personId)}" title="Hủy lượt chờ">✕</button>
             </span>`).join('')}</div>`
         : `<span class="no-queue">${q ? 'Không có hành khách khớp từ khóa.' : 'Không có hành khách đang chờ.'}</span>`}
@@ -640,7 +640,11 @@ function renderStationQueues(data) {
 
 function render(data) {
   lastData = data;
-  syncAutoRunUI(data.automatic !== false);
+  syncAutoRunUI(data.automatic === true);
+  const total = 5 * 3600 + (Number(data.simElapsedSeconds) || 0);
+  const clock = [Math.floor(total / 3600) % 24, Math.floor(total / 60) % 60, total % 60].map(n => String(n).padStart(2, "0")).join(":");
+  $("#simClock").textContent = clock;
+  $("#simClockDay").textContent = `Ngày ${Math.floor(total / 86400) + 1} · ${data.automatic ? "Đang chạy" : "Tạm dừng"}`;
 
   const moving = data.trips.filter(t => t.status === 'MOVING').length;
   const stopped = data.trips.filter(t => t.status === 'STOPPED' || t.status === 'ARRIVED').length;
@@ -669,7 +673,7 @@ function render(data) {
   }
 
   const stationOpts = data.stations.map(s => `<option value="${esc(s.id)}">${esc(stationName(s.id))}</option>`).join('');
-  ['#stationSelect', '#trafficStationSelect'].forEach(sel => {
+  ['#stationSelect', '#destinationSelect', '#trafficStationSelect'].forEach(sel => {
     const select = $(sel);
     if (select) updateSelectOptionsPreservingSelection(select, stationOpts);
   });
@@ -680,11 +684,11 @@ function render(data) {
     );
   }
 
-  const busOpts = data.buses.map(b => `<option value="${esc(b.id)}">${esc(b.id)} · ${esc(b.plate)} (${b.capacity} chỗ)</option>`).join('');
+  const busOpts = (exceptTrip = "") => `<option value="">${data.buses.some(b => !data.trips.some(t => t.busId === b.id && t.id !== exceptTrip)) ? "Chọn xe chưa phân công" : "Không còn xe khả dụng"}</option>` + data.buses.filter(b => !data.trips.some(t => t.busId === b.id && t.id !== exceptTrip)).map(b => `<option value="${esc(b.id)}">${esc(b.id)} · ${esc(b.plate)} (${b.capacity} chỗ)</option>`).join('');
   const routeOpts = data.routes.map(r => `<option value="${esc(r.id)}">${esc(r.id)} · ${esc(normalizeBackendMessage(r.name))}</option>`).join('');
-  if ($('#busSelect')) updateSelectOptionsPreservingSelection($('#busSelect'), busOpts);
+  if ($('#busSelect')) updateSelectOptionsPreservingSelection($('#busSelect'), busOpts());
   if ($('#routeSelect')) updateSelectOptionsPreservingSelection($('#routeSelect'), routeOpts);
-  if ($('#editBusSelect')) updateSelectOptionsPreservingSelection($('#editBusSelect'), busOpts);
+  if ($('#editBusSelect')) updateSelectOptionsPreservingSelection($('#editBusSelect'), busOpts($('#editTripId').value));
   if ($('#editRouteSelect')) updateSelectOptionsPreservingSelection($('#editRouteSelect'), routeOpts);
   if ($('#modeSelect')) $('#modeSelect').value = data.mode;
 
@@ -743,6 +747,8 @@ async function submitForm(form, endpoint, successArea, validator) {
 function openEditModal(trip) {
   $('#editTripId').value = trip.id;
   $('#editTripTitle').textContent = `Cập nhật chuyến ${trip.id}`;
+  const available = lastData.buses.filter(b => !lastData.trips.some(t => t.busId === b.id && t.id !== trip.id));
+  $('#editBusSelect').innerHTML = available.map(b => `<option value="${esc(b.id)}">${esc(b.id)} · ${esc(b.plate)} (${b.capacity} chỗ)</option>`).join('');
   $('#editBusSelect').value = trip.busId;
   $('#editRouteSelect').value = trip.routeId;
   $('#editDepartureTime').value = trip.departureTime;
@@ -752,7 +758,7 @@ function openEditModal(trip) {
     const onboard = Number(trip.passengers) || 0;
     hintEl.hidden = onboard <= 0;
     hintEl.textContent = onboard > 0
-      ? `Chuyến hiện có ${onboard} hành khách trên xe — số ghế trống sẽ tự giới hạn không vượt quá sức chứa còn lại.`
+      ? `Chuyến hiện có ${onboard} hành khách trên xe — số ghế trống được tính tự động.`
       : '';
   }
   $('#editTripModal').hidden = false;
@@ -836,15 +842,33 @@ $('#autoRunToggle').addEventListener('click', async () => {
   }
 });
 
-$('#stepSimBtn').addEventListener('click', async () => {
+const demoHints = {
+  normal: 'Nạp lại dữ liệu mẫu ban đầu.',
+  priority: 'Trạm B: 4 khách, CX-01 còn 2 ghế. Chọn Priority hoặc FIFO trước khi tua 30 giây để so sánh.',
+  starvation: 'Trạm B: CX-01 còn 2 ghế, CX-02 còn 1 ghế. Tua 30 giây để xem tăng ưu tiên, sau đó tua từng 5 giây đến khi CX-02 đón khách.'
+};
+$('#demoScenario').addEventListener('change', () => { $('#demoHint').textContent = demoHints[$('#demoScenario').value]; });
+$('#loadDemoScenario').addEventListener('click', async () => {
+  if (!await confirmAction({title: 'Nạp kịch bản demo?', message: 'Thao tác này thay thế phiên mô phỏng hiện tại, kể cả dữ liệu SQLite. Hãy sao lưu nếu cần.', confirmLabel: 'Nạp kịch bản', danger: true})) return;
+  const btn = $('#loadDemoScenario'); btn.disabled = true;
   try {
-    const r = await api('/api/tick', { seconds: '5' });
+    await api('/api/scenario', {scenario: $('#demoScenario').value});
+    location.reload();
+  } catch(e) { notifier.toast(e.message, 'error'); btn.disabled = false; }
+});
+
+$('#stepSimBtn').addEventListener('click', async () => {
+  const btn = $('#stepSimBtn');
+  if (btn.disabled) return;
+  btn.disabled = true;
+  try {
+    const r = await api('/api/tick', { seconds: $('#simStep').value });
     syncConnectionState(true);
     if (r.dashboard) render(r.dashboard);
     await syncBackendLogs();
   } catch (e) {
     notifier.toast(e.message, 'error');
-  }
+  } finally { btn.disabled = false; }
 });
 
 $('#notifToggleBtn').addEventListener('click', () => notifier.toggleEnabled());
@@ -1048,7 +1072,7 @@ $('#registerForm').addEventListener('submit', e => {
 });
 $('#tripForm').addEventListener('submit', e => {
   e.preventDefault();
-  submitForm(e.target, '/api/trip/create', '#tripFormMessage', (d) => validateTripInput(d, lastData?.buses || []));
+  submitForm(e.target, '/api/trip/create', '#tripFormMessage', (d) => validateTripInput(d, lastData?.buses || [], lastData?.trips || []));
 });
 $('#trafficForm').addEventListener('submit', e => {
   e.preventDefault();
@@ -1068,14 +1092,14 @@ $('#modeSelect').addEventListener('change', async e => {
 $('#editTripForm').addEventListener('submit', async e => {
   e.preventDefault();
   const data = Object.fromEntries(new FormData(e.target).entries());
-  const validationError = validateTripInput(data, lastData?.buses || []);
+  const validationError = validateTripInput(data, lastData?.buses || [], lastData?.trips || [], data.tripId);
   if (validationError) {
     notifier.toast(validationError, 'error');
     return;
   }
   const ok = await confirmAction({
     title: `Xác nhận cập nhật chuyến ${data.tripId}?`,
-    message: `Lưu thay đổi cho chuyến ${data.tripId} (xe ${data.busId}, tuyến ${data.routeId}, xuất phát ${data.departureTime}, ${data.freeSeats} ghế trống)?`,
+    message: `Lưu thay đổi cho chuyến ${data.tripId} (xe ${data.busId}, tuyến ${data.routeId}, xuất phát ${data.departureTime})?`,
     confirmLabel: 'Lưu thay đổi',
     danger: false
   });
@@ -1159,4 +1183,6 @@ requestAnimationFrame(() => {
 });
 refresh();
 syncIncidentLog();
-setInterval(refresh, 1000);
+setInterval(refresh, 250);
+
+$("#simSpeed").addEventListener("change", async e => {try {await api('/api/speed',{speed:e.target.value});}catch(err){alert("Không đổi được tốc độ: "+err.message);}});

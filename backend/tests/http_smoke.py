@@ -117,7 +117,11 @@ def main():
         assert len(d["trips"]) == 5, len(d["trips"])
         route_loads = {route["id"]: sum(1 for trip in d["trips"] if trip["routeId"] == route["id"]) for route in d["routes"]}
         assert all(1 <= count <= 2 for count in route_loads.values()), route_loads
-        assert d["automatic"] is True
+        assert d["automatic"] is False
+        assert d["simElapsedSeconds"] == 0
+        time.sleep(2)
+        assert json.loads(request("/api/dashboard")[0])["simElapsedSeconds"] == 0
+        request("/api/autorun", {"enabled": "true"})
         assert all(t["capacity"] == 25 and t["status"] == "STOPPED" for t in d["trips"])
         assert all(t["schoolCode"] == "DHQG-HCM" for t in d["trips"])
         assert d["onboardCount"] == 25 and d["waitingCount"] == 30
@@ -155,6 +159,7 @@ def main():
         snap2 = json.loads(snap2_raw)
         assert snap2["automatic"] is False
         assert snap2["simStepCount"] == step_paused
+        assert snap2["simElapsedSeconds"] == snap1["simElapsedSeconds"]
         assert snap2["latestLogSeq"] == seq_paused
         assert [(t["id"], t["currentStation"], t["secondsToNextStop"], t["dwellRemaining"]) for t in snap2["trips"]] == \
                [(t["id"], t["currentStation"], t["secondsToNextStop"], t["dwellRemaining"]) for t in snap1["trips"]]

@@ -135,7 +135,7 @@ export function renderDepotLayer(data, points) {
   </g>`).join('');
 
   const layer = document.querySelector('#mapDepotsLayer');
-  if (layer) layer.innerHTML = connectors + markers;
+  if (layer) setMapMarkup(layer, connectors + markers);
 }
 
 export function renderRouteItineraries(data, points, selectedObject) {
@@ -149,7 +149,7 @@ export function renderRouteItineraries(data, points, selectedObject) {
     const routeTrips = trips.filter(t => t.routeId === route.id);
     const routeName = normalizeBackendMessage(route.name);
     const stopFlow = stops.map(s => `<span class="stop-tag">${esc(stationName(s.id, data.stations))}</span>`).join('<span aria-hidden="true">→</span>');
-    const busBtns = routeTrips.map(t => `<button type="button" class="route-bus-btn" data-select-bus="${esc(t.id)}">${esc(t.fleetNumber || t.id)} (${esc(statusMeta(t.status).label)})</button>`).join('');
+    const busBtns = routeTrips.map(t => `<button type="button" class="route-bus-btn" data-select-bus="${esc(t.id)}">${esc(t.id)} (${esc(statusMeta(t.status).label)})</button>`).join('');
     const isSelected = selRouteId === route.id;
     return `<article class="route-card${isSelected ? ' selected' : ''}" style="--route-accent:${accent}" data-select-route="${esc(route.id)}" tabindex="0" role="button">
       <div class="route-card-top">
@@ -162,11 +162,19 @@ export function renderRouteItineraries(data, points, selectedObject) {
   }).join('');
 
   const grid = document.querySelector('#routeItineraryGrid');
-  if (grid) grid.innerHTML = cards || '<div class="empty-state">Chưa có dữ liệu tuyến.</div>';
+  if (grid) setMapMarkup(grid, cards || '<div class="empty-state">Chưa có dữ liệu tuyến.</div>');
   const badge = document.querySelector('#routeSummaryBadge');
   if (badge) badge.textContent = `${(data.routes || []).length} tuyến · ${trips.length} xe`;
 }
 
+const mapMarkupCache = new WeakMap();
+function setMapMarkup(el, markup) {
+  if (el && mapMarkupCache.get(el) !== markup) {
+    el.innerHTML = markup;
+    mapMarkupCache.set(el, markup);
+  }
+}
+const busAnimations = new WeakMap();
 export function renderMap(data, { selectedObject, mapLayerVisibility, camera }) {
   const svg = document.querySelector('#campusMap');
   if (!svg) return;
@@ -186,7 +194,7 @@ export function renderMap(data, { selectedObject, mapLayerVisibility, camera }) 
     }
   });
 
-  document.querySelector('#mapTerrainLayer').innerHTML = `
+  setMapMarkup(document.querySelector('#mapTerrainLayer'), `
     <path class="map-terrain-shadow" d="M-160 285 L780 -40 L1490 365 L520 760 Z" transform="translate(0 24)"/>
     <path class="map-terrain-side" d="M-160 285 L520 760 L520 784 L-160 309 Z"/>
     <path class="map-terrain-side" d="M520 760 L1490 365 L1490 389 L520 784 Z"/>
@@ -196,7 +204,7 @@ export function renderMap(data, { selectedObject, mapLayerVisibility, camera }) 
       <path class="map-park" d="M570 300 l68 -26 56 30 -68 29z"/>
       <path class="map-park" d="M350 250 l58 -22 48 26 -58 25z"/>
       <text class="map-watermark" x="635" y="340" text-anchor="middle">ĐẠI HỌC A</text>
-    </g>`;
+    </g>`);
 
   const twoWayCount = edges.size;
   let roadMarkup = '';
@@ -258,14 +266,14 @@ export function renderMap(data, { selectedObject, mapLayerVisibility, camera }) 
     <g class="road-network-edge">${roadEdgePaths.join('')}</g>
     <g class="road-network-surface">${roadSurfacePaths.join('')}</g>
     <g class="road-network-markings">${laneMarkup.join('')}${congestedMarkup.join('')}</g>`;
-  document.querySelector('#mapRoadLayer').innerHTML = roadMarkup;
+  setMapMarkup(document.querySelector('#mapRoadLayer'), roadMarkup);
 
-  document.querySelector('#mapBuildingsLayer').innerHTML = data.stations
+  setMapMarkup(document.querySelector('#mapBuildingsLayer'), data.stations
     .map((s, idx) => drawCampusBuilding(s, idx, data, selectedObject))
-    .join('');
+    .join(''));
 
   const stationNameOffsets = { A: [-34, 18], B: [0, 30], C: [14, 29], D: [0, 30], E: [-14, 30] };
-  document.querySelector('#mapStationsLayer').innerHTML = data.stations.map((s, idx) => {
+  setMapMarkup(document.querySelector('#mapStationsLayer'), data.stations.map((s, idx) => {
     const p = points.get(s.id);
     const [dx, dy] = stationNameOffsets[s.id] || [0, 30];
     const displayName = stationName(s.id, data.stations);
@@ -279,16 +287,21 @@ export function renderMap(data, { selectedObject, mapLayerVisibility, camera }) 
       ${hasJam ? `<rect class="map-traffic-badge-bg" x="${(p.x + 8).toFixed(1)}" y="${(p.y - 18).toFixed(1)}" width="16" height="14" rx="4"/><text class="map-traffic-badge-text" x="${(p.x + 16).toFixed(1)}" y="${(p.y - 8).toFixed(1)}">▲</text>` : ''}
       <text class="map-stop-name" x="${(p.x + dx).toFixed(1)}" y="${(p.y + dy).toFixed(1)}" text-anchor="middle">${esc(displayName)}</text>
     </g>`;
-  }).join('');
+  }).join(''));
 
   renderDepotLayer(data, points);
   renderRouteItineraries(data, points, selectedObject);
 
   const treeCoords = [[245, 190], [450, 145], [780, 115], [965, 365], [790, 505], [470, 495], [220, 405], [645, 225]];
-  document.querySelector('#mapTreesLayer').innerHTML = treeCoords.map(([x, y], i) => drawTree(x, y, i)).join('');
+  setMapMarkup(document.querySelector('#mapTreesLayer'), treeCoords.map(([x, y], i) => drawTree(x, y, i)).join(''));
 
+  const busLayer = document.querySelector('#mapBusesLayer');
+  const previous = new Map(Array.from(busLayer.querySelectorAll('[data-trip]'), el => {
+    const matrix = el.transform.baseVal.consolidate()?.matrix;
+    return [el.dataset.trip, { x: matrix?.e, y: matrix?.f, segment: el.dataset.segment }];
+  }));
   const placedBusLabels = [];
-  document.querySelector('#mapBusesLayer').innerHTML = data.trips.map(trip => {
+  const markup = data.trips.map(trip => {
     const from = points.get(trip.currentStation), to = points.get(trip.nextStation);
     if (!from) return '';
     const progress = (trip.status === 'MOVING' || trip.status === 'CONGESTED') && to
@@ -298,12 +311,13 @@ export function renderMap(data, { selectedObject, mapLayerVisibility, camera }) 
     const congested = trip.status === 'CONGESTED';
     const angle = to ? Math.atan2(to.y - from.y, to.x - from.x) * 180 / Math.PI : 0;
     const color = congested ? '#f43f5e' : ROUTE_PALETTE[(routeIndex.get(trip.routeId) || 0) % ROUTE_PALETTE.length];
-    const label = esc(trip.fleetNumber || trip.id);
+    const label = esc(trip.id);
+    const labelWidth = Math.max(72, trip.id.length * 8 + 24);
     const isSelected = selectedObject?.kind === 'bus' && selectedObject.id === trip.id;
     const candidates = [-32, 16, -52, 36];
     const labelYOffset = candidates.find(off => !placedBusLabels.some(pt => Math.abs(pt.x - lanePoint.x) < 74 && Math.abs(pt.y - (lanePoint.y + off)) < 20)) ?? -32;
     placedBusLabels.push({ x: lanePoint.x, y: lanePoint.y + labelYOffset });
-    return `<g class="map-bus-hit${isSelected ? ' is-selected' : ''}" data-trip="${esc(trip.id)}" tabindex="0" role="button" aria-label="${label} · ${esc(stationName(trip.currentStation, data.stations))} đến ${esc(stationName(trip.nextStation, data.stations))}" transform="translate(${lanePoint.x.toFixed(1)} ${lanePoint.y.toFixed(1)})">
+    return `<g class="map-bus-hit${isSelected ? ' is-selected' : ''}" data-trip="${esc(trip.id)}" data-segment="${esc(trip.routeId + ":" + trip.currentStation + ":" + trip.nextStation)}" tabindex="0" role="button" aria-label="${label} · ${esc(stationName(trip.currentStation, data.stations))} đến ${esc(stationName(trip.nextStation, data.stations))}" transform="translate(${lanePoint.x.toFixed(1)} ${lanePoint.y.toFixed(1)})">
       ${congested ? '<circle class="map-bus-halo" r="24"/>' : ''}
       ${isSelected ? '<circle class="map-select-ring" r="21"/>' : ''}
       <g transform="rotate(${angle.toFixed(1)})">
@@ -313,11 +327,42 @@ export function renderMap(data, { selectedObject, mapLayerVisibility, camera }) 
         <circle class="map-bus-wheel" cx="-8" cy="8" r="2.3"/>
         <circle class="map-bus-wheel" cx="8" cy="8" r="2.3"/>
       </g>
-      <rect class="map-bus-label-bg" x="-36" y="${labelYOffset}" width="72" height="18" rx="5"/>
+      <rect class="map-bus-label-bg" x="${-labelWidth / 2}" y="${labelYOffset}" width="${labelWidth}" height="18" rx="5"/>
       <text class="map-bus-label" x="0" y="${labelYOffset + 12.5}" text-anchor="middle">${congested ? '▲ ' : ''}${label}</text>
-      <title>${label} (${esc(trip.plate)}) · Tuyến ${esc(trip.routeId)} · ${esc(stationName(trip.currentStation, data.stations))} → ${esc(stationName(trip.nextStation, data.stations))}</title>
+      <title>${label} · Xe ${esc(trip.busId)} (${esc(trip.plate)}) · Tuyến ${esc(trip.routeId)} · ${esc(stationName(trip.currentStation, data.stations))} → ${esc(stationName(trip.nextStation, data.stations))}</title>
     </g>`;
   }).join('');
+
+  // Keep SVG nodes alive across polls; animate from the currently displayed position.
+  const staging = document.createElementNS('http://www.w3.org/2000/svg', 'g');
+  staging.innerHTML = markup;
+  const existing = new Map(Array.from(busLayer.children, el => [el.dataset.trip, el]));
+  const smooth = data.automatic && !window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  for (const next of Array.from(staging.children)) {
+    const el = existing.get(next.dataset.trip);
+    if (!el) { busLayer.appendChild(next); continue; }
+    existing.delete(next.dataset.trip);
+    const old = previous.get(next.dataset.trip);
+    const target = next.transform.baseVal.consolidate()?.matrix;
+    cancelAnimationFrame(busAnimations.get(el));
+    for (const attr of Array.from(next.attributes)) {
+      if (attr.name !== 'transform' && el.getAttribute(attr.name) !== attr.value) el.setAttribute(attr.name, attr.value);
+    }
+    if (el.innerHTML !== next.innerHTML) el.innerHTML = next.innerHTML;
+    if (!smooth || !old || !target || !Number.isFinite(old.x) || old.segment !== next.dataset.segment) {
+      el.setAttribute('transform', next.getAttribute('transform')); continue;
+    }
+    const x = target.e, y = target.f;
+    const start = performance.now();
+    const frame = now => {
+      if (!el.isConnected) return;
+      const t = Math.min(1, (now-start)/250);
+      el.setAttribute('transform', `translate(${old.x+(x-old.x)*t} ${old.y+(y-old.y)*t})`);
+      if (t<1) busAnimations.set(el, requestAnimationFrame(frame));
+    };
+    frame(start);
+  }
+  for (const el of existing.values()) { cancelAnimationFrame(busAnimations.get(el)); el.remove(); }
 
   const roadsEl = document.querySelector('#summaryRoads');
   if (roadsEl) roadsEl.textContent = `${twoWayCount} đoạn 2 chiều`;

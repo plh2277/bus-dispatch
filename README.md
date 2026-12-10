@@ -2,8 +2,8 @@
 
 Hệ thống mô phỏng, quản lý và điều phối xe buýt nội bộ khuôn viên trường đại học theo thời gian thực, xây dựng bằng **C++17 + SQLite 3 + Giao diện Web Split-Canvas Operations Workbench (HTML/CSS/ES Modules)**.
 
-> **Tài liệu hướng dẫn trực quan có ảnh chụp minh họa từng bước (PDF 9 trang):** [HUONG_DAN_SU_DUNG_CAMPUS_BUS.pdf](docs/HUONG_DAN_SU_DUNG_CAMPUS_BUS.pdf)
-> **Bản đồ tri thức kiến trúc mã nguồn (Graphify — 772 nodes, 1.670 edges, 39 cụm):** [GRAPH_REPORT.md](graphify-out/GRAPH_REPORT.md) · [graph.html](graphify-out/graph.html)
+> **Tài liệu hướng dẫn trực quan có ảnh chụp minh họa từng bước (PDF 10 trang — Phiên bản V5):** [HUONG_DAN_SU_DUNG_CAMPUS_BUS.pdf](docs/HUONG_DAN_SU_DUNG_CAMPUS_BUS.pdf)
+> **Bản đồ tri thức kiến trúc mã nguồn (Graphify — 786 nodes, 1.684 edges, 41 cụm):** [GRAPH_REPORT.md](graphify-out/GRAPH_REPORT.md) · [graph.html](graphify-out/graph.html)
 
 ---
 
@@ -42,7 +42,7 @@ Hệ thống mô phỏng, quản lý và điều phối xe buýt nội bộ khu�
 ### 1.4. Kiểm duyệt dữ liệu CSV 6 cột
 - Hỗ trợ nhập tệp CSV gồm 6 cột: `trip_id,bus_id,route_id,school_code,departure_time,free_seats`.
 - Tự động lọc bỏ dòng lỗi (thiếu/thừa cột, trống trường, sai mã trường, sai giờ `25:99`, ghế không nguyên hoặc vượt 25, trùng mã chuyến) **không crash**, xuất bảng kiểm duyệt 3 cột: **Dòng → Nguyên nhân loại bỏ → Dữ liệu gốc trong CSV**.
-- Nút **CSV mẫu** tải thẳng tệp chuẩn [data/trips_sample.csv](data/trips_sample.csv) (gồm sẵn **3 dòng đúng `CX-11..CX-13` + 3 dòng lỗi `CX-14..CX-16`**) để kiểm thử ngay trong 5 giây.
+- Nút **CSV mẫu** tải thẳng tệp chuẩn [data/trips_sample.csv](data/trips_sample.csv) (gồm sẵn **1 dòng đúng `CX-11` + 3 dòng lỗi `CX-14..CX-16`**) để kiểm thử ngay trong 5 giây.
 
 ### 1.5. Lưu trữ SQLite 3 an toàn & Khởi tạo mới mặc định
 - Sử dụng **SQLite 3** với giao dịch nguyên tử (`BEGIN IMMEDIATE ... COMMIT`), chế độ **`WAL`** (`PRAGMA journal_mode=WAL; PRAGMA synchronous=NORMAL`) và **`busy_timeout = 5000ms`** giúp chống lỗi `database is locked` khi đọc/ghi đồng thời.
@@ -156,7 +156,7 @@ g++ -std=c++17 -O2 -Ibackend/include backend/src/engine.cpp backend/src/storage.
 3. **Tab `Tuyến & Sự cố`:**
    - Chọn cơ sở và số phút chậm (`1–180`) rồi bấm `Ghi nhận kẹt xe` để thấy chỉ các đoạn đi trực tiếp vào cơ sở sự cố hóa đỏ và cập nhật ETA.
    - Xem lịch sử tại mục `Nhật ký sự cố kẹt xe` hoặc bấm `Lưu SQLite ngay`.
-   - Bấm nút `CSV mẫu` để tải `trips_sample.csv` rồi nạp ngược lại vào ô `Kiểm duyệt dữ liệu CSV` để kiểm thử tự động 3 dòng đúng + 3 dòng lỗi.
+   - Bấm nút `CSV mẫu` để tải `trips_sample.csv` rồi nạp ngược lại vào ô `Kiểm duyệt dữ liệu CSV` để kiểm thử tự động 1 dòng đúng + 3 dòng lỗi.
 4. **Tab `Nhật ký điều phối`:** Theo dõi toàn bộ luồng sự kiện thật từ máy chủ C++ (lọc theo `Tất cả`, `Xe & Cơ sở`, `Hành khách`, `Kẹt xe`).
 
 ---
@@ -197,7 +197,7 @@ bus-dispatch/
 ├── CMakeLists.txt                   # Cấu hình build CMake + CTest đa nền tảng
 ├── Makefile                         # Cấu hình build nhanh bằng GNU Make
 ├── README.md                        # Tài liệu tổng quan & hướng dẫn đầy đủ
-├── HUONG_DAN_SU_DUNG_CAMPUS_BUS.pdf # Cẩm nang PDF 9 trang có ảnh chụp, chú thích & bảng đánh giá
+├── HUONG_DAN_SU_DUNG_CAMPUS_BUS.pdf # Cẩm nang PDF 10 trang (V5) có ảnh chụp, chú thích & bảng đánh giá
 ├── backend/
 │   ├── include/
 │   │   ├── structures.hpp           # CircularLinkedList, LinkedQueue, BinaryHeap, ChainedHashMap
@@ -227,13 +227,17 @@ bus-dispatch/
 │   └── tests/
 │       └── verify_redesign.py       # Kiểm thử tĩnh & HTTP động giao diện ES Modules
 ├── data/
-│   └── trips_sample.csv             # Tệp CSV mẫu (3 dòng hợp lệ + 3 dòng lỗi kiểm thử)
+│   └── trips_sample.csv             # Tệp CSV mẫu (1 dòng hợp lệ + 3 dòng lỗi kiểm thử)
 ├── docs/
 │   ├── ARCHITECTURE.md              # Tài liệu kiến trúc, CTDL, Big-O & REST API
 │   ├── TEST_REPORT.md               # Báo cáo kết quả kiểm thử tổng hợp
 │   └── HUONG_DAN_SU_DUNG_CAMPUS_BUS.pdf
 └── graphify-out/
-    ├── GRAPH_REPORT.md              # Báo cáo phân tích đồ thị tri thức (God Nodes, 39 cộng đồng)
+    ├── GRAPH_REPORT.md              # Báo cáo phân tích đồ thị tri thức (God Nodes, 41 cộng đồng)
     ├── graph.html                   # Đồ thị tương tác trực quan mở bằng trình duyệt
-    └── graph.json                   # Dữ liệu đồ thị chuẩn GraphRAG (772 nodes, 1.670 edges)
+    └── graph.json                   # Dữ liệu đồ thị chuẩn GraphRAG (786 nodes, 1.684 edges)
 ```
+
+## Cập nhật điều phối
+
+Xem [ghi chú cập nhật](docs/UPDATE_DISPATCH.md) về chế độ tạm dừng mặc định, mã chuyến, xe khả dụng và đồng hồ mô phỏng.

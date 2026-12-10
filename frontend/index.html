@@ -59,22 +59,25 @@
         <button
           type="button"
           id="autoRunToggle"
-          class="autorun-switch is-on"
+          class="autorun-switch is-off"
           role="switch"
-          aria-checked="true"
+          aria-checked="false"
+          aria-label="Tự động chạy mô phỏng"
           title="Bật hoặc tắt tự động chạy mô phỏng ở backend"
         >
           <span class="switch-track" aria-hidden="true"><span class="switch-thumb"></span></span>
-          <span id="autoRunText">Tự động chạy: Bật</span>
+          <span id="autoRunText">Auto</span>
         </button>
 
+        <label>Tốc độ <select id="simSpeed" aria-label="Tốc độ mô phỏng"><option value="1">x1</option><option value="5">x5</option><option value="10">x10</option><option value="20" selected>x20</option><option value="30">x30</option><option value="60">x60</option></select></label>
+        <label>Bước tua <select id="simStep" aria-label="Bước tua thời gian"><option value="5">5 giây</option><option value="15">15 giây</option><option value="30">30 giây</option><option value="60" selected>1 phút</option><option value="300">5 phút</option><option value="600">10 phút</option><option value="900">15 phút</option><option value="1800">30 phút</option></select></label>
         <button
           type="button"
           id="stepSimBtn"
           class="hdr-btn"
-          title="Tiến thêm 5 giây mô phỏng thực tế trên backend"
+          title="Tiến thời gian mô phỏng theo bước đã chọn"
         >
-          <span>⏭ +5s</span>
+          <span>⏭ Tua</span>
         </button>
 
         <button
@@ -103,6 +106,7 @@
           <span id="themeIcon" class="theme-icon" aria-hidden="true">☀</span>
           <span id="themeLabel">Sáng</span>
         </button>
+        <div class="sim-clock" title="Thời gian mô phỏng, bắt đầu lúc 05:00"><strong id="simClock">05:00:00</strong><small id="simClockDay">Ngày 1 · Tạm dừng</small></div>
       </div>
     </header>
 
@@ -234,7 +238,7 @@
           <div class="inline-toolbar">
             <label class="inline-search">
               <span aria-hidden="true">⌕</span>
-              <input id="fleetSearchInput" type="search" placeholder="Tìm mã xe, biển số hoặc tuyến…" aria-label="Tìm xe trong đội xe">
+              <input id="fleetSearchInput" type="search" placeholder="Tìm mã chuyến, mã xe, biển số hoặc tuyến…" aria-label="Tìm xe trong đội xe">
             </label>
             <div class="filter-pills" id="fleetFilterBar" role="group" aria-label="Lọc trạng thái xe">
               <button type="button" class="filter-pill active" data-fleet-filter="ALL">Tất cả</button>
@@ -260,7 +264,7 @@
                 <label>Giờ xuất phát<input name="departureTime" value="09:00" required></label>
               </div>
               <div class="form-row-2">
-                <label>Ghế trống ban đầu<input name="freeSeats" type="number" min="0" max="25" value="25" required></label>
+                <label>Ghế trống ban đầu: tự động</label>
                 <div class="form-end"><button class="btn-primary" type="submit">Tạo chuyến</button></div>
               </div>
               <div id="tripFormMessage" class="inline-result" role="status" aria-live="polite"></div>
@@ -284,6 +288,12 @@
             </label>
           </div>
 
+          <div class="card-block compact-form">
+            <div class="card-block-title">Kịch bản demo</div>
+            <label>Chọn kịch bản<select id="demoScenario"><option value="normal">Vận hành bình thường</option><option value="priority">Hàng đợi ưu tiên</option><option value="starvation">Chống bỏ rơi</option></select></label>
+            <p id="demoHint" class="muted-note">Nạp lại dữ liệu mẫu ban đầu.</p>
+            <button type="button" class="btn-primary" id="loadDemoScenario">Nạp kịch bản</button>
+          </div>
           <form id="registerForm" class="card-block compact-form" novalidate>
             <div class="card-block-title">Đăng ký chờ xe</div>
             <div class="form-row-2">
@@ -301,7 +311,7 @@
               </label>
               <label>Điểm đón
                 <select name="stationId" id="stationSelect"></select>
-              </label>
+              </label><label>Điểm đến<select name="destinationStationId" id="destinationSelect"></select></label>
             </div>
             <div id="registerValidationMsg" class="inline-result" role="status" aria-live="polite"></div>
             <div class="form-actions-between">
@@ -403,7 +413,7 @@
               </div>
               <button type="button" class="btn-subtle btn-mini" id="saveSqliteBtn">Lưu SQLite ngay</button>
             </div>
-            <p class="muted-note">Định dạng 6 cột: <code>trip_id,bus_id,route_id,school_code,departure_time,free_seats</code></p>
+            <p class="muted-note">Định dạng 6 cột: <code>trip_id,bus_id,route_id,school_code,departure_time,free_seats</code>. Cột free_seats giữ để tương thích CSV cũ; ghế thực tế được tính tự động.</p>
             <div class="csv-controls">
               <input type="file" id="csvFile" accept=".csv,text/csv" aria-label="Chọn tệp CSV chuyến xe">
               <button type="button" class="btn-primary" id="importBtn">Nhập &amp; Kiểm duyệt</button>
@@ -481,7 +491,7 @@
         <label>Xe<select name="busId" id="editBusSelect"></select></label>
         <label>Tuyến<select name="routeId" id="editRouteSelect"></select></label>
         <label>Giờ khởi hành (HH:MM)<input name="departureTime" id="editDepartureTime" required></label>
-        <label>Ghế trống<input name="freeSeats" id="editFreeSeats" type="number" min="0" max="25" required></label>
+        <label>Ghế trống hiện tại<input id="editFreeSeats" type="number" readonly></label>
         <p id="editModalHint" class="muted-note" hidden></p>
         <div class="modal-actions">
           <button type="button" class="btn-subtle" id="cancelEditModal">Hủy</button>

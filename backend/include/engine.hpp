@@ -79,7 +79,8 @@ class Engine {
     ChainedHashMap<std::string, std::size_t> tripIndex_{127};
     ChainedHashMap<std::string, std::size_t> busIndex_{127};
     QueueMode queueMode_ = QueueMode::Priority;
-    bool autoRun_ = true;
+    bool autoRun_ = false;
+    std::uint64_t simElapsedSeconds_ = 0;
     std::uint64_t registrationSeq_ = 0, eventSeq_ = 0, logSeq_ = 0, simStepCount_ = 0;
     std::mt19937 rng_;
 
@@ -116,7 +117,7 @@ public:
     bool updateTrip(const std::string& id, const Trip& updated, std::string* error = nullptr);
     bool deleteTrip(const std::string& id, std::string* error = nullptr);
     bool addPerson(const Person& person, std::string* error = nullptr);
-    bool registerWaiting(const std::string& personId, const std::string& stationId, std::string* error = nullptr);
+    bool registerWaiting(const std::string& personId, const std::string& stationId, std::string* error = nullptr, const std::string& destination = "");
     bool preloadPassenger(const std::string& personId, const std::string& tripId, const std::string& destinationStationId, std::string* error = nullptr);
     bool cancelWaiting(const std::string& personId);
     void setQueueMode(QueueMode mode) { queueMode_ = mode; }
@@ -128,7 +129,7 @@ public:
     bool startTrip(const std::string& tripId, std::string* error = nullptr);
     int startAllScheduledTrips();
     bool arriveAtNextStation(const std::string& tripId, std::string* error = nullptr);
-    void tickSeconds(int seconds);
+    void tickSeconds(int seconds, bool reportStep = true);
     std::vector<EtaResult> reportTraffic(const std::string& stationId, int delayMinutes, std::string* error = nullptr);
     int etaMinutes(const std::string& tripId, const std::string& stationId) const;
     ImportResult importCsv(const std::string& csvText);
@@ -159,7 +160,7 @@ public:
     static bool load(Engine& engine, const std::string& path, std::string* error = nullptr);
 };
 
-bool seedDemoData(Engine& engine, std::string* error = nullptr);
+bool seedDemoData(Engine& engine, std::string* error = nullptr, const std::string& scenario = "normal");
 std::string toString(TripStatus status);
 std::string toString(PersonType type);
 std::string toString(QueueMode mode);

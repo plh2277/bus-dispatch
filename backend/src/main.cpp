@@ -14,6 +14,7 @@ int main(int argc,char**argv){
     bool loaded=false;
     if(resumeFromDb){
         loaded=bus::SqliteStore::load(engine,dbPath,&error);
+        if(!loaded && error.rfind("DUPLICATE_BUS:",0)==0){std::cerr<<error<<" - CSDL cu co xe trung; khong ghi de du lieu.\n";return 1;}
         if(loaded){
             error.clear();
             if(engine.migrateLegacyDemoRoutes(&error)){
@@ -45,8 +46,9 @@ int main(int argc,char**argv){
         engine=bus::Engine();error.clear();
         if(!bus::seedDemoData(engine,&error)){std::cerr<<"Không tạo được dữ liệu mẫu: "<<error<<"\n";return 1;}
         if(!bus::SqliteStore::save(engine,dbPath,&error)){std::cerr<<"Không khởi tạo được SQLite: "<<error<<"\n";return 1;}
-        std::cout<<"Đã khởi tạo phiên mô phỏng mới (5 công trình vòng kín, 3 tuyến, 5 xe tự chạy) và dữ liệu hành khách mẫu.\n";
+        std::cout<<"Đã khởi tạo phiên mô phỏng mới (5 công trình vòng kín, 3 tuyến, 5 xe tạm dừng) và dữ liệu hành khách mẫu.\n";
     }else std::cout<<"Đã khôi phục dữ liệu từ SQLite (--resume).\n";
-    int started=engine.startAllScheduledTrips();if(started>0){if(!bus::SqliteStore::save(engine,dbPath,&error)){std::cerr<<"Không lưu được trạng thái tự khởi động: "<<error<<"\n";return 1;}std::cout<<"Đã tự khởi động "<<started<<" chuyến.\n";}
+    engine.setAutoRun(false);
+    if(!bus::SqliteStore::save(engine,dbPath,&error)){std::cerr<<error<<"\n";return 1;}
     bus::HttpServer server(engine,dbPath,frontend,port);return server.run();
 }

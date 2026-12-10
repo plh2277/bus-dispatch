@@ -932,3 +932,25 @@ input:focus, select:focus { border-color: var(--accent-primary); box-shadow: 0 0
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { transition: none !important; animation: none !important; }
 }
+
+.sim-clock { flex: none; text-align: right; padding: 4px 8px; border: 1px solid var(--border-subtle); border-radius: 8px; }
+.sim-clock strong { display: block; font-size: 15px; font-variant-numeric: tabular-nums; }
+.sim-clock small { display: block; font-size: 10px; }
+
+/* V4.1: keep every command visible; wrap rather than compress controls. */
+.cmd-header { flex-wrap: wrap; gap: 8px 14px; }
+.cmd-brand { flex: none; white-space: nowrap; }
+.cmd-header .ops-tabs { flex: 0 1 auto; min-width: 0; max-width: 100%; overflow-x: auto; }
+.cmd-controls { flex: 0 1 auto; min-width: 0; max-width: 100%; flex-wrap: wrap; justify-content: flex-end; margin-left: auto; gap: 8px; }
+.cmd-controls > * { flex: none; }
+.cmd-controls > label { display: inline-flex; align-items: center; gap: 5px; white-space: nowrap; font-size: 13px; }
+.cmd-controls select { width: auto; padding: 6px 8px; min-height: 36px; }
+#simSpeed { min-width: 70px; }
+#simStep { min-width: 104px; }
+#autoRunToggle { min-height: 36px; padding: 6px 9px; }
+.cmd-controls .hdr-btn { min-height: 36px; }
+.sim-clock { width: 140px; white-space: nowrap; }
+@media (max-width: 820px) {
+  .cmd-controls { width: 100%; justify-content: flex-start; margin-left: 0; }
+  .cmd-header .ops-tabs { flex-basis: 100%; }
+}

@@ -37,7 +37,7 @@ CREATE TABLE IF NOT EXISTS onboard(person_id TEXT PRIMARY KEY,trip_id TEXT NOT N
 CREATE TABLE IF NOT EXISTS traffic(seq INTEGER PRIMARY KEY,station_id TEXT NOT NULL,delay_minutes INTEGER NOT NULL CHECK(delay_minutes>0),timestamp TEXT NOT NULL DEFAULT '',affected_trips TEXT NOT NULL DEFAULT '',FOREIGN KEY(station_id) REFERENCES stations(id));
 CREATE TABLE IF NOT EXISTS active_jams(station_id TEXT PRIMARY KEY,remaining_seconds INTEGER NOT NULL CHECK(remaining_seconds>0),FOREIGN KEY(station_id) REFERENCES stations(id));
 CREATE TABLE IF NOT EXISTS import_errors(seq INTEGER PRIMARY KEY,line INTEGER NOT NULL,raw TEXT NOT NULL,reason TEXT NOT NULL);
-CREATE TABLE IF NOT EXISTS settings(id INTEGER PRIMARY KEY CHECK(id=1),queue_mode INTEGER NOT NULL,registration_seq INTEGER NOT NULL,event_seq INTEGER NOT NULL,auto_run INTEGER NOT NULL DEFAULT 1,sim_step INTEGER NOT NULL DEFAULT 0);
+CREATE TABLE IF NOT EXISTS settings(id INTEGER PRIMARY KEY CHECK(id=1),queue_mode INTEGER NOT NULL,registration_seq INTEGER NOT NULL,event_seq INTEGER NOT NULL,auto_run INTEGER NOT NULL DEFAULT 1,sim_step INTEGER NOT NULL DEFAULT 0,sim_elapsed INTEGER NOT NULL DEFAULT 0);
 )SQL";
     if(!exec(db.p,schema,error))return false;
     if(!ensureColumn(db.p,"stations","x","x REAL NOT NULL DEFAULT 0",error)||!ensureColumn(db.p,"stations","y","y REAL NOT NULL DEFAULT 0",error)||
@@ -49,6 +49,7 @@ CREATE TABLE IF NOT EXISTS settings(id INTEGER PRIMARY KEY CHECK(id=1),queue_mod
        !ensureColumn(db.p,"trips","school_code","school_code TEXT NOT NULL DEFAULT 'DHQG-HCM'",error)||
        !ensureColumn(db.p,"settings","auto_run","auto_run INTEGER NOT NULL DEFAULT 1",error)||
        !ensureColumn(db.p,"settings","sim_step","sim_step INTEGER NOT NULL DEFAULT 0",error)||
+       !ensureColumn(db.p,"settings","sim_elapsed","sim_elapsed INTEGER NOT NULL DEFAULT 0",error)||
        !ensureColumn(db.p,"traffic","timestamp","timestamp TEXT NOT NULL DEFAULT ''",error)||
        !ensureColumn(db.p,"traffic","affected_trips","affected_trips TEXT NOT NULL DEFAULT ''",error))return false;
     if(!exec(db.p,"BEGIN IMMEDIATE;",error))return false;
@@ -67,7 +68,7 @@ CREATE TABLE IF NOT EXISTS settings(id INTEGER PRIMARY KEY CHECK(id=1),queue_mod
     for(const auto&t:e.traffic_){Stmt s;if(!prepare(db.p,"INSERT INTO traffic(seq,station_id,delay_minutes,timestamp,affected_trips) VALUES(?,?,?,?,?)",s,error))return fail();int64(s.p,1,static_cast<sqlite3_int64>(t.eventSeq));text(s.p,2,t.stationId);integer(s.p,3,t.delayMinutes);text(s.p,4,t.timestamp);text(s.p,5,join(t.affectedTrips));if(sqlite3_step(s.p)!=SQLITE_DONE){if(error)*error=sqlite3_errmsg(db.p);return fail();}}
     for(const auto&[stId,remSec]:e.activeStationJamSeconds_){if(remSec<=0)continue;Stmt s;if(!prepare(db.p,"INSERT INTO active_jams(station_id,remaining_seconds) VALUES(?,?)",s,error))return fail();text(s.p,1,stId);integer(s.p,2,remSec);if(sqlite3_step(s.p)!=SQLITE_DONE){if(error)*error=sqlite3_errmsg(db.p);return fail();}}
     for(std::size_t i=0;i<e.importErrors_.size();++i){const auto&x=e.importErrors_[i];Stmt s;if(!prepare(db.p,"INSERT INTO import_errors VALUES(?,?,?,?)",s,error))return fail();integer(s.p,1,static_cast<int>(i+1));integer(s.p,2,x.line);text(s.p,3,x.raw);text(s.p,4,x.reason);if(sqlite3_step(s.p)!=SQLITE_DONE){if(error)*error=sqlite3_errmsg(db.p);return fail();}}
-    {Stmt s;if(!prepare(db.p,"INSERT INTO settings(id,queue_mode,registration_seq,event_seq,auto_run,sim_step) VALUES(1,?,?,?,?,?)",s,error))return fail();integer(s.p,1,e.queueMode_==QueueMode::FIFO?0:1);int64(s.p,2,static_cast<sqlite3_int64>(e.registrationSeq_));int64(s.p,3,static_cast<sqlite3_int64>(e.eventSeq_));integer(s.p,4,e.autoRun_?1:0);int64(s.p,5,static_cast<sqlite3_int64>(e.simStepCount_));if(sqlite3_step(s.p)!=SQLITE_DONE){if(error)*error=sqlite3_errmsg(db.p);return fail();}}
+    {Stmt s;if(!prepare(db.p,"INSERT INTO settings(id,queue_mode,registration_seq,event_seq,auto_run,sim_step,sim_elapsed) VALUES(1,?,?,?,?,?,?)",s,error))return fail();integer(s.p,1,e.queueMode_==QueueMode::FIFO?0:1);int64(s.p,2,static_cast<sqlite3_int64>(e.registrationSeq_));int64(s.p,3,static_cast<sqlite3_int64>(e.eventSeq_));integer(s.p,4,e.autoRun_?1:0);int64(s.p,5,static_cast<sqlite3_int64>(e.simStepCount_));int64(s.p,6,static_cast<sqlite3_int64>(e.simElapsedSeconds_));if(sqlite3_step(s.p)!=SQLITE_DONE){if(error)*error=sqlite3_errmsg(db.p);return fail();}}
     if(!exec(db.p,"COMMIT;",error))return fail();
     return true;
 }
@@ -79,9 +80,10 @@ bool SqliteStore::load(Engine& e,const std::string& path,std::string* error){
     if(!ensureColumn(db.p,"trips","school_code","school_code TEXT NOT NULL DEFAULT 'DHQG-HCM'",error)||
        !ensureColumn(db.p,"settings","auto_run","auto_run INTEGER NOT NULL DEFAULT 1",error)||
        !ensureColumn(db.p,"settings","sim_step","sim_step INTEGER NOT NULL DEFAULT 0",error)||
+       !ensureColumn(db.p,"settings","sim_elapsed","sim_elapsed INTEGER NOT NULL DEFAULT 0",error)||
        !ensureColumn(db.p,"traffic","timestamp","timestamp TEXT NOT NULL DEFAULT ''",error)||
        !ensureColumn(db.p,"traffic","affected_trips","affected_trips TEXT NOT NULL DEFAULT ''",error))return false;
-    e.stations_.clear();e.routes_.clear();e.buses_.clear();e.trips_.clear();e.people_.clear();e.waiting_.clear();e.onboard_.clear();e.traffic_.clear();e.activeStationJamSeconds_.clear();e.simEvents_.clear();e.importErrors_.clear();e.tripIndex_.clear();e.busIndex_.clear();e.registrationSeq_=0;e.eventSeq_=0;e.logSeq_=0;e.simStepCount_=0;e.autoRun_=true;
+    e.stations_.clear();e.routes_.clear();e.buses_.clear();e.trips_.clear();e.people_.clear();e.waiting_.clear();e.onboard_.clear();e.traffic_.clear();e.activeStationJamSeconds_.clear();e.simEvents_.clear();e.importErrors_.clear();e.tripIndex_.clear();e.busIndex_.clear();e.registrationSeq_=0;e.eventSeq_=0;e.logSeq_=0;e.simStepCount_=0;e.simElapsedSeconds_=0;e.autoRun_=false;
     auto query=[&](const char*sql,auto fn){Stmt s;if(!prepare(db.p,sql,s,error))return false;while(sqlite3_step(s.p)==SQLITE_ROW)fn(s.p);return true;};
     if(!query("SELECT id,name,campus,x,y FROM stations ORDER BY id",[&](sqlite3_stmt*s){Station x{col(s,0),col(s,1),col(s,2),sqlite3_column_double(s,3),sqlite3_column_double(s,4)};e.stations_[x.id]=x;}))return false;
     struct RRow{std::string id,name;};std::vector<RRow> rs;if(!query("SELECT id,name FROM routes ORDER BY id",[&](sqlite3_stmt*s){rs.push_back({col(s,0),col(s,1)});} ))return false;
@@ -89,12 +91,14 @@ bool SqliteStore::load(Engine& e,const std::string& path,std::string* error){
     if(!query("SELECT id,plate,capacity,plate_pool,plate_cursor,replacement_count FROM buses ORDER BY id",[&](sqlite3_stmt*s){Bus b;b.id=col(s,0);b.plate=col(s,1);b.capacity=sqlite3_column_int(s,2);b.replacementPlates=split(col(s,3));b.plateCursor=static_cast<std::size_t>(sqlite3_column_int(s,4));b.replacementCount=sqlite3_column_int(s,5);if(b.replacementPlates.empty())b.replacementPlates.push_back(b.plate);e.buses_.push_back(std::move(b));} ))return false;
     for(std::size_t i=0;i<e.buses_.size();++i)e.busIndex_.put(e.buses_[i].id,i);
     if(!query("SELECT id,bus_id,route_id,departure_time,free_seats,status,current_index,seconds_to_next,segment_duration,dwell_remaining,last_dwell,started,rotation_pending,completed_laps,start_index,school_code FROM trips ORDER BY id",[&](sqlite3_stmt*s){Trip t;t.id=col(s,0);t.busId=col(s,1);t.routeId=col(s,2);t.departureTime=col(s,3);t.freeSeats=sqlite3_column_int(s,4);t.status=static_cast<TripStatus>(sqlite3_column_int(s,5));t.currentIndex=static_cast<std::size_t>(sqlite3_column_int(s,6));t.secondsToNextStop=sqlite3_column_int(s,7);t.segmentDurationSeconds=sqlite3_column_int(s,8);if(t.segmentDurationSeconds<=0&&(t.status==TripStatus::Moving||t.status==TripStatus::Congested))t.segmentDurationSeconds=t.secondsToNextStop;t.dwellRemaining=sqlite3_column_int(s,9);t.lastDwellSeconds=sqlite3_column_int(s,10);t.started=sqlite3_column_int(s,11)!=0;t.rotationPending=sqlite3_column_int(s,12)!=0;t.completedLaps=sqlite3_column_int(s,13);t.startIndex=static_cast<std::size_t>(sqlite3_column_int(s,14));t.schoolCode=col(s,15);if(t.schoolCode.empty())t.schoolCode=Engine::defaultSchoolCode();const Route*r=e.routeById(t.routeId);if(r)t.delayByStop.resize(r->stops.size(),0);e.trips_.push_back(std::move(t));} ))return false;
+    for(std::size_t i=0;i<e.trips_.size();++i) for(std::size_t k=0;k<i;++k) if(e.trips_[i].busId==e.trips_[k].busId){if(error)*error="DUPLICATE_BUS: "+e.trips_[i].busId;return false;}
     e.rebuildIndices();
     if(!query("SELECT trip_id,stop_index,minutes FROM trip_delays",[&](sqlite3_stmt*s){Trip*t=e.tripById(col(s,0));int idx=sqlite3_column_int(s,1);if(t&&idx>=0&&static_cast<std::size_t>(idx)<t->delayByStop.size())t->delayByStop[static_cast<std::size_t>(idx)]=sqlite3_column_int(s,2);} ))return false;
     if(!query("SELECT id,name,type,disabled,final_year FROM persons ORDER BY id",[&](sqlite3_stmt*s){Person p;p.id=col(s,0);p.name=col(s,1);p.type=static_cast<PersonType>(sqlite3_column_int(s,2));p.disabled=sqlite3_column_int(s,3)!=0;p.finalYear=sqlite3_column_int(s,4)!=0;e.people_.push_back(p);} ))return false;
     if(!query("SELECT person_id,station_id,assigned_trip_id,destination_id,base_priority,boost,registration_seq FROM waiting ORDER BY registration_seq",[&](sqlite3_stmt*s){QueueEntry q;q.personId=col(s,0);q.stationId=col(s,1);q.assignedTripId=col(s,2);q.destinationStationId=col(s,3);q.basePriority=sqlite3_column_int(s,4);q.boost=sqlite3_column_int(s,5);q.registrationSeq=static_cast<std::uint64_t>(sqlite3_column_int64(s,6));e.waiting_.push_back(q);if(q.registrationSeq>e.registrationSeq_)e.registrationSeq_=q.registrationSeq;} ))return false;
     if(!query("SELECT person_id,trip_id,destination_id FROM onboard",[&](sqlite3_stmt*s){e.onboard_.push_back({col(s,0),col(s,1),col(s,2)});} ))return false;
-    if(!query("SELECT seq,station_id,delay_minutes,timestamp,affected_trips FROM traffic ORDER BY seq",[&](sqlite3_stmt*s){auto seq=static_cast<std::uint64_t>(sqlite3_column_int64(s,0));e.traffic_.push_back({col(s,1),sqlite3_column_int(s,2),seq,col(s,3),split(col(s,4))});e.eventSeq_=std::max(e.eventSeq_,seq);} ))return false;
+    for(auto& t:e.trips_){const auto* b=e.busById(t.busId);if(b)t.freeSeats=b->capacity-static_cast<int>(e.passengersOn(t.id).size());}
+    if(!query("SELECT seq,station_id,delay_minutes,timestamp,affected_trips FROM traffic ORDER BY seq",[&](sqlite3_stmt*s){auto seq=static_cast<std::uint64_t>(sqlite3_column_int64(s,0));e.traffic_.push_back({col(s,1),sqlite3_column_int(s,2),seq,(col(s,3).empty()||col(s,3).rfind("Ngày ",0)==0||col(s,3).rfind("Giờ thực cũ",0)==0)?col(s,3):"Giờ thực cũ · "+col(s,3),split(col(s,4))});e.eventSeq_=std::max(e.eventSeq_,seq);} ))return false;
     if(hasTable(db.p,"active_jams")){
         if(!query("SELECT station_id,remaining_seconds FROM active_jams",[&](sqlite3_stmt*s){int sec=sqlite3_column_int(s,1);if(sec>0)e.activeStationJamSeconds_[col(s,0)]=sec;} ))return false;
     }else{
@@ -110,7 +114,7 @@ bool SqliteStore::load(Engine& e,const std::string& path,std::string* error){
         }
     }
     if(!query("SELECT line,raw,reason FROM import_errors ORDER BY seq",[&](sqlite3_stmt*s){e.importErrors_.push_back({sqlite3_column_int(s,0),col(s,1),col(s,2)});} ))return false;
-    if(!query("SELECT queue_mode,registration_seq,event_seq,auto_run,sim_step FROM settings WHERE id=1",[&](sqlite3_stmt*s){e.queueMode_=sqlite3_column_int(s,0)==0?QueueMode::FIFO:QueueMode::Priority;e.registrationSeq_=static_cast<std::uint64_t>(sqlite3_column_int64(s,1));e.eventSeq_=static_cast<std::uint64_t>(sqlite3_column_int64(s,2));e.autoRun_=sqlite3_column_int(s,3)!=0;e.simStepCount_=static_cast<std::uint64_t>(sqlite3_column_int64(s,4));} ))return false;
+    if(!query("SELECT queue_mode,registration_seq,event_seq,auto_run,sim_step,sim_elapsed FROM settings WHERE id=1",[&](sqlite3_stmt*s){e.queueMode_=sqlite3_column_int(s,0)==0?QueueMode::FIFO:QueueMode::Priority;e.registrationSeq_=static_cast<std::uint64_t>(sqlite3_column_int64(s,1));e.eventSeq_=static_cast<std::uint64_t>(sqlite3_column_int64(s,2));e.autoRun_=sqlite3_column_int(s,3)!=0;e.simStepCount_=static_cast<std::uint64_t>(sqlite3_column_int64(s,4));e.simElapsedSeconds_=static_cast<std::uint64_t>(sqlite3_column_int64(s,5));} ))return false;
     return true;
 }
 } // namespace bus
