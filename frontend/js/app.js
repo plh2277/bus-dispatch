@@ -80,6 +80,82 @@ let lastSelectedCsvFile = null;
 let lastCsvAuditReport = null;
 
 const stationName = (id) => formatStationName(id, lastData?.stations || []);
+const htmlCache = new WeakMap();
+
+function setHtmlIfChanged(el, html) {
+  if (!el || htmlCache.get(el) === html) return false;
+  el.innerHTML = html;
+  htmlCache.set(el, html);
+  return true;
+}
+
+function setTextIfChanged(el, text) {
+  const next = String(text ?? '');
+  if (el && el.textContent !== next) el.textContent = next;
+}
+
+function buildBusOptions(data, exceptTrip = '', includePlaceholder = true) {
+  const available = (data?.buses || []).filter(b =>
+    !(data?.trips || []).some(t => t.id !== exceptTrip && (t.busId === b.id || (t.pendingAction === 'UPDATE' && t.pendingBusId === b.id)))
+  );
+  const placeholder = includePlaceholder
+    ? `<option value="">${available.length ? 'Chọn xe chưa phân công' : 'Không còn xe khả dụng'}</option>`
+    : '';
+  return placeholder + available
+    .map(b => `<option value="${esc(b.id)}">${esc(b.id)} · ${esc(b.plate)} (${b.capacity} chỗ)</option>`)
+    .join('');
+}
+
+function isTripAtDepot(trip) {
+  if (!trip) return false;
+  return Boolean(
+    trip.startStation &&
+    trip.currentStation === trip.startStation &&
+    (trip.status === 'STOPPED' || trip.status === 'ARRIVED')
+  );
+}
+
+function isTripDeferredByClock(trip, data = lastData) {
+  if (!trip || trip.status === 'SCHEDULED') return false;
+  if (isTripAtDepot(trip)) return false;
+  const clockSec = simClockTimeOfDaySec(data);
+  const curDepSec = parseDepartureSeconds(trip.departureTime);
+  return curDepSec != null && clockSec >= curDepSec;
+}
+
+function buildRouteOptions(data) {
+  return (data?.routes || [])
+    .map(r => `<option value="${esc(r.id)}">${esc(r.id)} · ${esc(normalizeBackendMessage(r.name))}</option>`)
+    .join('');
+}
+
+function simClockTimeOfDaySec(data = lastData) {
+  return (5 * 3600 + (Number(data?.simElapsedSeconds) || 0)) % 86400;
+}
+
+function formatClockHMS(todSec) {
+  const s = ((Math.floor(todSec) % 86400) + 86400) % 86400;
+  return [Math.floor(s / 3600), Math.floor((s % 3600) / 60), s % 60]
+    .map(n => String(n).padStart(2, '0'))
+    .join(':');
+}
+
+function parseDepartureSeconds(value = '') {
+  const text = String(value || '').trim();
+  const m = text.match(/^(?:(?:\d{4})-(?:0[1-9]|1[0-2])-(?:0[1-9]|[12]\d|3[01]) )?([01]\d|2[0-3]):([0-5]\d)$/);
+  if (!m) return null;
+  return Number(m[1]) * 3600 + Number(m[2]) * 60;
+}
+
+function formatWaitCountdown(diffSec) {
+  const s = Math.max(0, Math.floor(diffSec));
+  const h = Math.floor(s / 3600);
+  const m = Math.floor((s % 3600) / 60);
+  const sec = s % 60;
+  if (h > 0) return m > 0 ? `${h}g ${m}p` : `${h}g`;
+  if (m > 0) return sec > 0 ? `${m}p ${sec}s` : `${m}p`;
+  return `${sec}s`;
+}
 
 // Animate UI <MotionHighlight /> instances
 const opsTabsHighlight = createMotionHighlight($('#opsTabsBar'), '.ops-tab', 'active');
@@ -279,15 +355,15 @@ function renderDispatchLogs() {
   }
 
   if (!filtered.length) {
-    listEl.innerHTML = `<div class="dispatch-log-empty">${
+    setHtmlIfChanged(listEl, `<div class="dispatch-log-empty">${
       dispatchLogs.length
         ? 'Không có sự kiện điều phối nào khớp bộ lọc.'
         : 'Đang chờ sự kiện điều phối thực tế từ backend…'
-    }</div>`;
+    }</div>`);
     return;
   }
 
-  listEl.innerHTML = filtered.map(ev => {
+  setHtmlIfChanged(listEl, filtered.map(ev => {
     const cat = classifyDispatchCategory(ev.type);
     const campusLabel = ev.stationId ? stationName(ev.stationId) : '';
     const entity = [ev.tripId, ev.routeId, campusLabel].filter(Boolean).join(' · ');
@@ -303,7 +379,7 @@ function renderDispatchLogs() {
       </div>
       <div class="dispatch-msg">${esc(normalizeBackendMessage(ev.message))}</div>
     </article>`;
-  }).join('');
+  }).join(''));
 }
 
 function addDispatchLogEntry(ev) {
@@ -318,7 +394,13 @@ function routeBackendEvent(ev, isInitialBatch = false) {
     return;
   }
   addDispatchLogEntry(ev);
-  if (!isInitialBatch && (ev.type === 'TRAFFIC_REPORTED' || ev.type === 'TRAFFIC_CONGESTED' || ev.type === 'AUTORUN_CHANGED')) {
+  if (!isInitialBatch && (
+    ev.type === 'TRAFFIC_REPORTED' ||
+    ev.type === 'TRAFFIC_CONGESTED' ||
+    ev.type === 'AUTORUN_CHANGED' ||
+    ev.type === 'TRIP_CHANGE_APPLIED' ||
+    ev.type === 'TRIP_SHIFT_ENDED'
+  )) {
     notifier.enqueue(buildBackendNotification(ev));
   }
 }
@@ -377,19 +459,19 @@ function renderIncidentLog() {
 
   const trafficChips = $('#trafficHistory');
   if (trafficChips) {
-    trafficChips.innerHTML = all.slice(0, 6).map(t =>
+    setHtmlIfChanged(trafficChips, all.slice(0, 6).map(t =>
       `<span class="traffic-pill">▲ ${esc(stationName(t.stationId))} (+${esc(t.delayMinutes)} phút)</span>`
-    ).join('');
+    ).join(''));
   }
 
   const tbody = $('#incidentLogTbody');
   if (!tbody) return;
   if (!all.length) {
-    tbody.innerHTML = '<tr><td colspan="4" class="csv-audit-empty">Chưa có sự cố kẹt xe nào được ghi nhận.</td></tr>';
+    setHtmlIfChanged(tbody, '<tr><td colspan="4" class="csv-audit-empty">Chưa có sự cố kẹt xe nào được ghi nhận.</td></tr>');
     return;
   }
 
-  tbody.innerHTML = all.map(item => {
+  setHtmlIfChanged(tbody, all.map(item => {
     const trips = Array.isArray(item.affectedTrips) ? item.affectedTrips : [];
     const count = item.affectedCount != null ? item.affectedCount : trips.length;
     const chips = trips.length
@@ -401,7 +483,7 @@ function renderIncidentLog() {
       <td><span class="delay-badge">+${esc(item.delayMinutes)} phút</span></td>
       <td><strong>${count} chuyến:</strong> ${chips}</td>
     </tr>`;
-  }).join('');
+  }).join(''));
 }
 
 async function syncIncidentLog() {
@@ -490,56 +572,63 @@ function renderInspector(animate = false) {
     const t = lastData.trips.find(x => x.id === id);
     if (!t) { box.hidden = true; return; }
     const meta = statusMeta(t.status);
-    $('#inspectorKind').textContent = `XE BUÝT · TUYẾN ${t.routeId}`;
-    $('#inspectorTitle').textContent = `${t.id} · Xe ${t.busId} (${t.plate})`;
-    $('#inspectorBody').innerHTML = `
+    setTextIfChanged($('#inspectorKind'), `XE BUÝT · TUYẾN ${t.routeId}`);
+    setTextIfChanged($('#inspectorTitle'), `${t.id} · Xe ${t.busId} (${t.plate})`);
+    const pendingRow = t.pendingAction === 'DELETE'
+      ? `<div class="inspector-row"><span>Chờ về bến</span><strong>Xóa chuyến khi về ${esc(stationName(t.startStation))}</strong></div>`
+      : t.pendingAction === 'UPDATE'
+        ? `<div class="inspector-row"><span>Chờ về bến</span><strong>Sửa → Xe ${esc(t.pendingBusId)} · ${esc(t.pendingRouteId)} (${esc(t.pendingDepartureTime)}–${esc(t.pendingEndTime)})</strong></div>`
+        : '';
+    setHtmlIfChanged($('#inspectorBody'), `
       <div class="inspector-row"><span>Trạng thái</span><strong>${meta.icon} ${esc(meta.label)}</strong></div>
+      <div class="inspector-row"><span>Khung giờ</span><strong>${esc(t.departureTime)} – ${esc(t.endTime || '21:00')} (Bến ${esc(stationName(t.startStation))})</strong></div>
       <div class="inspector-row"><span>Hành trình</span><strong>${esc(stationName(t.currentStation))} → ${esc(stationName(t.nextStation))}</strong></div>
       <div class="inspector-row"><span>Hành khách / Trống</span><strong>${t.passengers} khách · ${t.freeSeats}/${t.capacity} trống</strong></div>
-      <div class="inspector-row"><span>ETA kế tiếp</span><strong>${t.nextEtaMinutes >= 0 ? `${t.nextEtaMinutes} phút` : '—'} (${t.completedLaps || 0} vòng)</strong></div>`;
-    $('#inspectorActions').innerHTML = `
+      <div class="inspector-row"><span>ETA kế tiếp</span><strong>${t.nextEtaMinutes >= 0 ? `${t.nextEtaMinutes} phút` : '—'} (${t.completedLaps || 0} vòng)</strong></div>
+      ${pendingRow}`);
+    setHtmlIfChanged($('#inspectorActions'), `
       ${t.status === 'SCHEDULED' ? `<button type="button" class="btn-primary btn-mini" data-ins-start="${esc(t.id)}">Khởi động</button>` : ''}
       ${(t.status === 'MOVING' || t.status === 'CONGESTED') ? `<button type="button" class="btn-primary btn-mini" data-ins-arrive="${esc(t.id)}">Đến cơ sở kế</button>` : ''}
       <button type="button" class="btn-subtle btn-mini" data-ins-edit="${esc(t.id)}">Sửa chuyến</button>
-      <button type="button" class="btn-subtle btn-mini" data-ins-tab="fleet">Xem trong Đội xe</button>`;
+      <button type="button" class="btn-subtle btn-mini" data-ins-tab="fleet">Xem trong Đội xe</button>`);
     box.hidden = false;
   } else if (kind === 'station') {
     const s = lastData.stations.find(x => x.id === id);
     if (!s) { box.hidden = true; return; }
     const inbound = lastData.trips.filter(t => t.nextStation === s.id);
-    $('#inspectorKind').textContent = `ĐỊA ĐIỂM ${SCHOOL_DISPLAY_NAME.toUpperCase()}`;
-    $('#inspectorTitle').textContent = stationName(s.id);
-    $('#inspectorBody').innerHTML = `
+    setTextIfChanged($('#inspectorKind'), `ĐỊA ĐIỂM ${SCHOOL_DISPLAY_NAME.toUpperCase()}`);
+    setTextIfChanged($('#inspectorTitle'), stationName(s.id));
+    setHtmlIfChanged($('#inspectorBody'), `
       <div class="inspector-row"><span>Đang chờ tại cơ sở</span><strong>${s.waiting.length} hành khách</strong></div>
       <div class="inspector-row"><span>Xe đang hướng tới</span><strong>${inbound.length ? inbound.map(t => esc(t.id)).join(', ') : 'Chưa có'}</strong></div>
-      <div class="inspector-row"><span>Khu vực</span><strong>${esc(normalizeBackendMessage(s.campus || 'Khuôn viên nội bộ'))}</strong></div>`;
-    $('#inspectorActions').innerHTML = `
+      <div class="inspector-row"><span>Khu vực</span><strong>${esc(normalizeBackendMessage(s.campus || 'Khuôn viên nội bộ'))}</strong></div>`);
+    setHtmlIfChanged($('#inspectorActions'), `
       <button type="button" class="btn-primary btn-mini" data-ins-reg="${esc(s.id)}">Đăng ký chờ tại đây</button>
-      <button type="button" class="btn-danger btn-mini" data-ins-traffic="${esc(s.id)}">Báo kẹt xe</button>`;
+      <button type="button" class="btn-danger btn-mini" data-ins-traffic="${esc(s.id)}">Báo kẹt xe</button>`);
     box.hidden = false;
   } else if (kind === 'route') {
     const r = lastData.routes.find(x => x.id === id);
     if (!r) { box.hidden = true; return; }
     const rTrips = lastData.trips.filter(t => t.routeId === r.id);
     const jamCount = rTrips.filter(t => t.status === 'CONGESTED').length;
-    $('#inspectorKind').textContent = `TUYẾN VÒNG KÍN · ${r.id}`;
-    $('#inspectorTitle').textContent = normalizeBackendMessage(r.name);
-    $('#inspectorBody').innerHTML = `
+    setTextIfChanged($('#inspectorKind'), `TUYẾN VÒNG KÍN · ${r.id}`);
+    setTextIfChanged($('#inspectorTitle'), normalizeBackendMessage(r.name));
+    setHtmlIfChanged($('#inspectorBody'), `
       <div class="inspector-row"><span>Lộ trình</span><strong>${esc((r.stops || []).map(stationName).join(' → '))}</strong></div>
-      <div class="inspector-row"><span>Đội xe trên tuyến</span><strong>${rTrips.length} xe (${jamCount > 0 ? `${jamCount} đang kẹt` : 'ổn định'})</strong></div>`;
-    $('#inspectorActions').innerHTML = `
+      <div class="inspector-row"><span>Đội xe trên tuyến</span><strong>${rTrips.length} xe (${jamCount > 0 ? `${jamCount} đang kẹt` : 'ổn định'})</strong></div>`);
+    setHtmlIfChanged($('#inspectorActions'), `
       ${rTrips.map(t => `<button type="button" class="btn-subtle btn-mini" data-ins-bus="${esc(t.id)}">${esc(t.id)}</button>`).join('')}
-      <button type="button" class="btn-subtle btn-mini" data-ins-tab="routes">Mở tab Tuyến</button>`;
+      <button type="button" class="btn-subtle btn-mini" data-ins-tab="routes">Mở tab Tuyến</button>`);
     box.hidden = false;
   } else if (kind === 'depot') {
     const depot = BUS_DEPOTS.find(d => d.id === id);
     if (!depot) { box.hidden = true; return; }
     const points = new Map(lastData.stations.map(s => [s.id, projectStation(s)]));
     const routes = lastData.routes.filter(r => getDepotForRoute(r, points).id === id);
-    $('#inspectorKind').textContent = 'NHÀ XE ĐIỀU PHỐI';
-    $('#inspectorTitle').textContent = depot.label;
-    $('#inspectorBody').innerHTML = `<div class="inspector-row"><span>Các tuyến xuất phát</span><strong>${routes.map(r => r.id).join(', ') || '—'}</strong></div>`;
-    $('#inspectorActions').innerHTML = `<button type="button" class="btn-subtle btn-mini" data-ins-tab="routes">Xem lộ trình tuyến</button>`;
+    setTextIfChanged($('#inspectorKind'), 'NHÀ XE ĐIỀU PHỐI');
+    setTextIfChanged($('#inspectorTitle'), depot.label);
+    setHtmlIfChanged($('#inspectorBody'), `<div class="inspector-row"><span>Các tuyến xuất phát</span><strong>${routes.map(r => r.id).join(', ') || '—'}</strong></div>`);
+    setHtmlIfChanged($('#inspectorActions'), `<button type="button" class="btn-subtle btn-mini" data-ins-tab="routes">Xem lộ trình tuyến</button>`);
     box.hidden = false;
   }
 
@@ -556,6 +645,103 @@ function selectObject(kind, id) {
 }
 
 /* ---------------- Fleet, Campuses & Summary Rendering ---------------- */
+function createFleetRowCard(tripId) {
+  const card = document.createElement('div');
+  card.className = 'fleet-row-card';
+  card.dataset.fleetRow = tripId;
+  card.tabIndex = 0;
+  card.setAttribute('role', 'button');
+  card.innerHTML = `
+    <div class="frc-top">
+      <div class="frc-title">
+        <strong data-f="id"></strong>
+        <span class="frc-route-tag" data-f="route"></span>
+        <span class="muted-note" data-f="bus"></span>
+      </div>
+      <span class="status-badge" data-f="status"></span>
+    </div>
+    <div class="frc-mid">
+      <span data-f="leg"></span>
+      <span><span data-f="pax"></span> · <b data-f="seats"></b> trống</span>
+    </div>
+    <div class="progress-mini" data-f="progressWrap"><i data-f="progressBar"></i></div>
+    <div class="frc-pending" data-f="pending" hidden></div>
+    <div class="frc-bottom">
+      <span data-f="timing"></span>
+      <div class="frc-actions">
+        <button type="button" class="btn-subtle btn-mini" data-edit="${esc(tripId)}">Sửa</button>
+        <button type="button" class="btn-subtle btn-mini btn-delete-trip" data-delete="${esc(tripId)}">Xóa</button>
+      </div>
+    </div>`;
+  card._refs = {
+    id: card.querySelector('[data-f="id"]'),
+    route: card.querySelector('[data-f="route"]'),
+    bus: card.querySelector('[data-f="bus"]'),
+    status: card.querySelector('[data-f="status"]'),
+    leg: card.querySelector('[data-f="leg"]'),
+    pax: card.querySelector('[data-f="pax"]'),
+    seats: card.querySelector('[data-f="seats"]'),
+    progressWrap: card.querySelector('[data-f="progressWrap"]'),
+    progressBar: card.querySelector('[data-f="progressBar"]'),
+    pending: card.querySelector('[data-f="pending"]'),
+    timing: card.querySelector('[data-f="timing"]')
+  };
+  return card;
+}
+
+function updateFleetRowCard(card, t, selected, data) {
+  const r = card._refs;
+  const meta = statusMeta(t.status);
+  const progressPct = (t.status === 'MOVING' || t.status === 'CONGESTED') ? Math.round((t.segmentProgress || 0) * 100) : 0;
+  const clockSec = simClockTimeOfDaySec(data);
+  const depSec = parseDepartureSeconds(t.departureTime);
+  const endSec = parseDepartureSeconds(t.endTime || '21:00');
+  let timing;
+  if (t.status === 'SCHEDULED') {
+    if (endSec != null && clockSec >= endSec) {
+      timing = `Hết ca (${t.departureTime}–${t.endTime || '21:00'})`;
+    } else if (depSec != null && depSec > clockSec) {
+      timing = `Chờ khởi hành ${t.departureTime}–${t.endTime || '21:00'} (còn ${formatWaitCountdown(depSec - clockSec)})`;
+    } else {
+      timing = `Chưa khởi hành (${t.departureTime}–${t.endTime || '21:00'})`;
+    }
+  } else if (endSec != null && clockSec >= endSec) {
+    timing = `Đang về bến hết ca (${t.endTime}) · đến ${stationName(t.nextStation)}`;
+  } else if (t.status === 'MOVING' || t.status === 'CONGESTED') {
+    timing = `Còn ${t.secondsToNextStop}s đến ${stationName(t.nextStation)} · ETA ${t.nextEtaMinutes >= 0 ? `${t.nextEtaMinutes}p` : '—'}`;
+  } else {
+    timing = `Dừng đón còn ${t.dwellRemaining}s`;
+  }
+
+  card.classList.toggle('selected', selected);
+  setTextIfChanged(r.id, t.id);
+  setTextIfChanged(r.route, t.routeId);
+  setTextIfChanged(r.bus, `Xe ${t.busId} · ${t.plate}`);
+  const statusCls = `status-badge ${t.status}`;
+  if (r.status.className !== statusCls) r.status.className = statusCls;
+  setTextIfChanged(r.status, `${meta.icon} ${meta.label}`);
+  setTextIfChanged(r.leg, `${stationName(t.currentStation)} → ${stationName(t.nextStation)}`);
+  setTextIfChanged(r.pax, `${t.passengers} khách`);
+  setTextIfChanged(r.seats, `${t.freeSeats}/${t.capacity}`);
+  r.progressWrap.classList.toggle('traffic', t.status === 'CONGESTED');
+  const nextWidth = `${progressPct}%`;
+  if (r.progressBar.style.width !== nextWidth) r.progressBar.style.width = nextWidth;
+
+  if (t.pendingAction === 'DELETE') {
+    r.pending.hidden = false;
+    r.pending.className = 'frc-pending is-delete';
+    setTextIfChanged(r.pending, `◷ Đang chờ xóa chuyến khi xe về bến (${stationName(t.startStation)})`);
+  } else if (t.pendingAction === 'UPDATE') {
+    r.pending.hidden = false;
+    r.pending.className = 'frc-pending';
+    setTextIfChanged(r.pending, `◷ Chờ áp dụng sửa khi về bến (${stationName(t.startStation)}): Xe ${t.pendingBusId} · ${t.pendingRouteId} · ${t.pendingDepartureTime}–${t.pendingEndTime}`);
+  } else {
+    r.pending.hidden = true;
+  }
+
+  setTextIfChanged(r.timing, `${timing} · ${t.completedLaps || 0} vòng`);
+}
+
 function renderFleetList(data) {
   const container = $('#fleetList');
   if (!container) return;
@@ -572,42 +758,54 @@ function renderFleetList(data) {
   });
 
   if (!filtered.length) {
-    container.innerHTML = '<div class="empty-state">Không có xe nào phù hợp bộ lọc.</div>';
+    if (container.children.length !== 1 || !container.firstElementChild.classList.contains('empty-state')) {
+      container.innerHTML = '<div class="empty-state">Không có xe nào phù hợp bộ lọc.</div>';
+    }
     return;
   }
 
-  container.innerHTML = filtered.map(t => {
-    const meta = statusMeta(t.status);
+  const existing = new Map();
+  for (const child of [...container.children]) {
+    const id = child.dataset?.fleetRow;
+    if (id && child._refs) existing.set(id, child);
+    else child.remove();
+  }
+
+  const keepIds = new Set(filtered.map(t => t.id));
+  for (const [id, node] of existing.entries()) {
+    if (!keepIds.has(id)) {
+      node.remove();
+      existing.delete(id);
+    }
+  }
+
+  filtered.forEach((t, idx) => {
     const selected = selectedObject?.kind === 'bus' && selectedObject.id === t.id;
-    const progressPct = (t.status === 'MOVING' || t.status === 'CONGESTED') ? Math.round((t.segmentProgress || 0) * 100) : 0;
-    const timing = t.status === 'SCHEDULED'
-      ? `Chưa khởi hành (${t.departureTime})`
-      : (t.status === 'MOVING' || t.status === 'CONGESTED')
-        ? `Còn ${t.secondsToNextStop}s đến ${stationName(t.nextStation)} · ETA ${t.nextEtaMinutes >= 0 ? `${t.nextEtaMinutes}p` : '—'}`
-        : `Dừng đón còn ${t.dwellRemaining}s`;
-    return `<div class="fleet-row-card${selected ? ' selected' : ''}" data-fleet-row="${esc(t.id)}" tabindex="0" role="button">
-      <div class="frc-top">
-        <div class="frc-title">
-          <strong>${esc(t.id)}</strong>
-          <span class="frc-route-tag">${esc(t.routeId)}</span>
-          <span class="muted-note">Xe ${esc(t.busId)} · ${esc(t.plate)}</span>
-        </div>
-        <span class="status-badge ${esc(t.status)}">${meta.icon} ${esc(meta.label)}</span>
-      </div>
-      <div class="frc-mid">
-        <span>${esc(stationName(t.currentStation))} → ${esc(stationName(t.nextStation))}</span>
-        <span>${t.passengers} khách · <b>${t.freeSeats}/${t.capacity}</b> trống</span>
-      </div>
-      <div class="progress-mini${t.status === 'CONGESTED' ? ' traffic' : ''}"><i style="width:${progressPct}%"></i></div>
-      <div class="frc-bottom">
-        <span>${esc(timing)} · ${t.completedLaps || 0} vòng</span>
-        <div class="frc-actions">
-          <button type="button" class="btn-subtle btn-mini" data-edit="${esc(t.id)}">Sửa</button>
-          <button type="button" class="btn-subtle btn-mini" data-delete="${esc(t.id)}">Xóa</button>
-        </div>
-      </div>
-    </div>`;
-  }).join('');
+    let card = existing.get(t.id);
+    if (!card) card = createFleetRowCard(t.id);
+    updateFleetRowCard(card, t, selected, data);
+    if (container.children[idx] !== card) {
+      container.insertBefore(card, container.children[idx] || null);
+    }
+  });
+}
+
+function createCampusCard(stationId) {
+  const card = document.createElement('div');
+  card.className = 'campus-card';
+  card.dataset.campusCard = stationId;
+  card.innerHTML = `
+    <div class="campus-card-head" data-select-station="${esc(stationId)}">
+      <strong data-c="name"></strong>
+      <span class="campus-count" data-c="count"></span>
+    </div>
+    <div data-c="body"></div>`;
+  card._refs = {
+    name: card.querySelector('[data-c="name"]'),
+    count: card.querySelector('[data-c="count"]'),
+    body: card.querySelector('[data-c="body"]')
+  };
+  return card;
 }
 
 function renderStationQueues(data) {
@@ -616,26 +814,43 @@ function renderStationQueues(data) {
   const q = campusSearchQuery.trim().toLocaleLowerCase('vi');
   const stations = data.stations.filter(s => campusFilterId === 'ALL' || s.id === campusFilterId);
 
-  container.innerHTML = stations.map(s => {
+  const existing = new Map();
+  for (const child of [...container.children]) {
+    const id = child.dataset?.campusCard;
+    if (id && child._refs) existing.set(id, child);
+    else child.remove();
+  }
+
+  const keepIds = new Set(stations.map(s => s.id));
+  for (const [id, node] of existing.entries()) {
+    if (!keepIds.has(id)) {
+      node.remove();
+      existing.delete(id);
+    }
+  }
+
+  stations.forEach((s, idx) => {
     const waiting = s.waiting.filter(w => {
       if (!q) return true;
       return [w.personId, w.name, w.assignedTripId, stationName(w.destination)]
         .some(v => String(v || '').toLocaleLowerCase('vi').includes(q));
     });
-    return `<div class="campus-card">
-      <div class="campus-card-head" data-select-station="${esc(s.id)}">
-        <strong>${esc(stationName(s.id))}</strong>
-        <span class="campus-count">${s.waiting.length} đang chờ</span>
-      </div>
-      ${waiting.length
-        ? `<div class="queue-chips">${waiting.map(w => `
-            <span class="queue-chip">
-              <b>${esc(w.personId)}</b> · ${esc(w.name)} · ưu tiên ${w.priority}${w.boost ? ` (gốc ${w.basePriority}, tăng ${w.boost})` : ''} · ${esc(w.assignedTripId || 'Chờ phân công')} → ${esc(stationName(w.destination))}
-              <button type="button" class="queue-cancel-btn" data-cancel-person="${esc(w.personId)}" title="Hủy lượt chờ">✕</button>
-            </span>`).join('')}</div>`
-        : `<span class="no-queue">${q ? 'Không có hành khách khớp từ khóa.' : 'Không có hành khách đang chờ.'}</span>`}
-    </div>`;
-  }).join('');
+    let card = existing.get(s.id);
+    if (!card) card = createCampusCard(s.id);
+    setTextIfChanged(card._refs.name, stationName(s.id));
+    setTextIfChanged(card._refs.count, `${s.waiting.length} đang chờ`);
+    const bodyHtml = waiting.length
+      ? `<div class="queue-chips">${waiting.map(w => `
+          <span class="queue-chip">
+            <b>${esc(w.personId)}</b> · ${esc(w.name)} · ưu tiên ${w.priority}${w.boost ? ` (gốc ${w.basePriority}, tăng ${w.boost})` : ''} · ${esc(w.assignedTripId || 'Chờ phân công')} → ${esc(stationName(w.destination))}
+            <button type="button" class="queue-cancel-btn" data-cancel-person="${esc(w.personId)}" title="Hủy lượt chờ">✕</button>
+          </span>`).join('')}</div>`
+      : `<span class="no-queue">${q ? 'Không có hành khách khớp từ khóa.' : 'Không có hành khách đang chờ.'}</span>`;
+    setHtmlIfChanged(card._refs.body, bodyHtml);
+    if (container.children[idx] !== card) {
+      container.insertBefore(card, container.children[idx] || null);
+    }
+  });
 }
 
 function render(data) {
@@ -675,22 +890,43 @@ function render(data) {
   const stationOpts = data.stations.map(s => `<option value="${esc(s.id)}">${esc(stationName(s.id))}</option>`).join('');
   ['#stationSelect', '#destinationSelect', '#trafficStationSelect'].forEach(sel => {
     const select = $(sel);
-    if (select) updateSelectOptionsPreservingSelection(select, stationOpts);
+    if (select && document.activeElement !== select) updateSelectOptionsPreservingSelection(select, stationOpts);
   });
-  if ($('#campusFilterSelect')) {
+  const campusFilterSelect = $('#campusFilterSelect');
+  if (campusFilterSelect && document.activeElement !== campusFilterSelect) {
     updateSelectOptionsPreservingSelection(
-      $('#campusFilterSelect'),
+      campusFilterSelect,
       `<option value="ALL">Tất cả ${data.stations.length} cơ sở</option>${stationOpts}`
     );
   }
 
-  const busOpts = (exceptTrip = "") => `<option value="">${data.buses.some(b => !data.trips.some(t => t.busId === b.id && t.id !== exceptTrip)) ? "Chọn xe chưa phân công" : "Không còn xe khả dụng"}</option>` + data.buses.filter(b => !data.trips.some(t => t.busId === b.id && t.id !== exceptTrip)).map(b => `<option value="${esc(b.id)}">${esc(b.id)} · ${esc(b.plate)} (${b.capacity} chỗ)</option>`).join('');
-  const routeOpts = data.routes.map(r => `<option value="${esc(r.id)}">${esc(r.id)} · ${esc(normalizeBackendMessage(r.name))}</option>`).join('');
-  if ($('#busSelect')) updateSelectOptionsPreservingSelection($('#busSelect'), busOpts());
-  if ($('#routeSelect')) updateSelectOptionsPreservingSelection($('#routeSelect'), routeOpts);
-  if ($('#editBusSelect')) updateSelectOptionsPreservingSelection($('#editBusSelect'), busOpts($('#editTripId').value));
-  if ($('#editRouteSelect')) updateSelectOptionsPreservingSelection($('#editRouteSelect'), routeOpts);
-  if ($('#modeSelect')) $('#modeSelect').value = data.mode;
+  const routeOpts = buildRouteOptions(data);
+  const busSelect = $('#busSelect');
+  if (busSelect && document.activeElement !== busSelect) {
+    updateSelectOptionsPreservingSelection(busSelect, buildBusOptions(data, '', true));
+  }
+  const routeSelect = $('#routeSelect');
+  if (routeSelect && document.activeElement !== routeSelect) {
+    updateSelectOptionsPreservingSelection(routeSelect, routeOpts);
+  }
+
+  const editModalOpen = Boolean($('#editTripModal') && !$('#editTripModal').hidden);
+  if (editModalOpen) {
+    const editBusSelect = $('#editBusSelect');
+    const editRouteSelect = $('#editRouteSelect');
+    if (editBusSelect && document.activeElement !== editBusSelect) {
+      updateSelectOptionsPreservingSelection(editBusSelect, buildBusOptions(data, $('#editTripId').value, false));
+    }
+    if (editRouteSelect && document.activeElement !== editRouteSelect) {
+      updateSelectOptionsPreservingSelection(editRouteSelect, routeOpts);
+    }
+    syncEditModalClockState();
+  }
+
+  const modeSelect = $('#modeSelect');
+  if (modeSelect && document.activeElement !== modeSelect && modeSelect.value !== data.mode) {
+    modeSelect.value = data.mode;
+  }
 
   renderFleetList(data);
   renderStationQueues(data);
@@ -744,23 +980,77 @@ async function submitForm(form, endpoint, successArea, validator) {
   }
 }
 
+function syncEditModalClockState() {
+  const tripId = $('#editTripId')?.value;
+  const busId = $('#editBusSelect')?.value;
+  const trip = lastData?.trips?.find(t => t.id === tripId);
+  const bus = lastData?.buses?.find(b => b.id === busId);
+  if (!trip) return;
+
+  const onboard = Number(trip.passengers) || 0;
+  const clockSec = simClockTimeOfDaySec(lastData);
+  const clockStr = formatClockHMS(clockSec);
+  const depText = String($('#editDepartureTime')?.value || '').trim();
+  const endText = String($('#editEndTime')?.value || '').trim();
+  const depSec = parseDepartureSeconds(depText);
+  const endSec = parseDepartureSeconds(endText);
+  const deferred = isTripDeferredByClock(trip, lastData);
+  const outsideNewWindow = (depSec != null && depSec > clockSec) || (endSec != null && clockSec >= endSec);
+
+  if (bus && $('#editFreeSeats')) {
+    const cap = Number(bus.capacity) || 0;
+    $('#editFreeSeats').value = (!deferred && outsideNewWindow) ? cap : Math.max(0, cap - onboard);
+  }
+
+  const hintEl = $('#editModalHint');
+  if (!hintEl) return;
+  hintEl.hidden = false;
+  if (deferred) {
+    const depotLabel = stationName(trip.startStation);
+    setTextIfChanged(
+      hintEl,
+      `Đồng hồ hệ thống: ${clockStr} · Chuyến đang vận hành trong ca (${trip.departureTime}–${trip.endTime || '21:00'}) — thay đổi sẽ được áp dụng khi xe về bến (${depotLabel}).`
+    );
+  } else if (outsideNewWindow) {
+    if (depSec != null && depSec > clockSec) {
+      if (trip.status !== 'SCHEDULED' && onboard > 0) {
+        setTextIfChanged(hintEl, `Đồng hồ hệ thống: ${clockStr} · Chưa tới ${depText} — lưu sẽ chuyển chuyến về CHỜ CHẠY và đưa ${onboard} hành khách về hàng chờ.`);
+      } else if (trip.status !== 'SCHEDULED') {
+        setTextIfChanged(hintEl, `Đồng hồ hệ thống: ${clockStr} · Chưa tới ${depText} — lưu sẽ chuyển chuyến về CHỜ CHẠY đến ${depText}.`);
+      } else {
+        setTextIfChanged(hintEl, `Đồng hồ hệ thống: ${clockStr} · Chuyến sẽ chờ và tự khởi hành đúng ${depText} (còn ${formatWaitCountdown(depSec - clockSec)}).`);
+      }
+    } else {
+      setTextIfChanged(hintEl, `Đồng hồ hệ thống: ${clockStr} · Đã qua giờ kết thúc ${endText} — chuyến sẽ ở trạng thái hết ca (CHỜ CHẠY).`);
+    }
+  } else if (depSec != null && trip.status === 'SCHEDULED') {
+    setTextIfChanged(hintEl, `Đồng hồ hệ thống: ${clockStr} · Trong khung ${depText}–${endText || '21:00'} — lưu sẽ cho chuyến tự động khởi hành ngay.`);
+  } else {
+    setTextIfChanged(
+      hintEl,
+      onboard > 0
+        ? `Đồng hồ hệ thống: ${clockStr} · Chuyến tiếp tục chạy (${onboard} hành khách trên xe, ghế trống tính tự động).`
+        : `Đồng hồ hệ thống: ${clockStr} · Số ghế trống được tự động tính theo sức chứa xe đang chọn.`
+    );
+  }
+}
+
 function openEditModal(trip) {
   $('#editTripId').value = trip.id;
   $('#editTripTitle').textContent = `Cập nhật chuyến ${trip.id}`;
-  const available = lastData.buses.filter(b => !lastData.trips.some(t => t.busId === b.id && t.id !== trip.id));
-  $('#editBusSelect').innerHTML = available.map(b => `<option value="${esc(b.id)}">${esc(b.id)} · ${esc(b.plate)} (${b.capacity} chỗ)</option>`).join('');
-  $('#editBusSelect').value = trip.busId;
-  $('#editRouteSelect').value = trip.routeId;
-  $('#editDepartureTime').value = trip.departureTime;
-  $('#editFreeSeats').value = trip.freeSeats;
-  const hintEl = $('#editModalHint');
-  if (hintEl) {
-    const onboard = Number(trip.passengers) || 0;
-    hintEl.hidden = onboard <= 0;
-    hintEl.textContent = onboard > 0
-      ? `Chuyến hiện có ${onboard} hành khách trên xe — số ghế trống được tính tự động.`
-      : '';
+  const editBusSelect = $('#editBusSelect');
+  const editRouteSelect = $('#editRouteSelect');
+  const usePending = trip.pendingAction === 'UPDATE';
+  updateSelectOptionsPreservingSelection(editBusSelect, buildBusOptions(lastData, trip.id, false));
+  editBusSelect.value = usePending && trip.pendingBusId ? trip.pendingBusId : trip.busId;
+  updateSelectOptionsPreservingSelection(editRouteSelect, buildRouteOptions(lastData));
+  editRouteSelect.value = usePending && trip.pendingRouteId ? trip.pendingRouteId : trip.routeId;
+  $('#editDepartureTime').value = usePending && trip.pendingDepartureTime ? trip.pendingDepartureTime : trip.departureTime;
+  if ($('#editEndTime')) {
+    $('#editEndTime').value = usePending && trip.pendingEndTime ? trip.pendingEndTime : (trip.endTime || '21:00');
   }
+  $('#editFreeSeats').value = trip.freeSeats;
+  syncEditModalClockState();
   $('#editTripModal').hidden = false;
   springPopIn($('#editTripModal .modal-dialog'), 12);
 }
@@ -940,17 +1230,23 @@ $('#fleetList').addEventListener('click', async e => {
   if (delBtn) {
     e.stopPropagation();
     const tripId = delBtn.dataset.delete;
+    const trip = lastData?.trips?.find(x => x.id === tripId);
+    const deferred = isTripDeferredByClock(trip, lastData);
+    const msg = deferred
+      ? `Chuyến ${tripId} đang vận hành trong ca (${trip.departureTime}–${trip.endTime || '21:00'}). Yêu cầu xóa sẽ được áp dụng khi xe về bến (${stationName(trip.startStation)}) và xe sẽ ngừng đón thêm khách mới.`
+      : `Hành khách đang chờ chuyến ${tripId} sẽ được tự động phân công sang chuyến phù hợp khác.`;
     const ok = await confirmAction({
       title: `Xóa chuyến xe ${tripId}?`,
-      message: `Hành khách đang chờ chuyến ${tripId} sẽ được tự động phân công sang chuyến phù hợp khác.`,
-      confirmLabel: 'Xóa chuyến',
+      message: msg,
+      confirmLabel: deferred ? 'Hẹn xóa khi về bến' : 'Xóa chuyến',
       danger: true
     });
     if (!ok) return;
     try {
       const r = await api('/api/trip/delete', { tripId });
       render(r.dashboard);
-      notifier.toast(r.message, 'success');
+      await syncBackendLogs();
+      notifier.toast(r.message, r.deferred ? 'warning' : 'success');
     } catch (err) {
       notifier.toast(err.message, 'error');
     }
@@ -1097,25 +1393,52 @@ $('#editTripForm').addEventListener('submit', async e => {
     notifier.toast(validationError, 'error');
     return;
   }
+  const currentTrip = lastData?.trips?.find(t => t.id === data.tripId);
+  const clockSec = simClockTimeOfDaySec(lastData);
+  const depSec = parseDepartureSeconds(data.departureTime);
+  const endSec = parseDepartureSeconds(data.endTime);
+  const deferred = isTripDeferredByClock(currentTrip, lastData);
+  const outsideNewWindow = (depSec != null && depSec > clockSec) || (endSec != null && clockSec >= endSec);
+  let confirmMsg = `Lưu thay đổi cho chuyến ${data.tripId} (xe ${data.busId}, tuyến ${data.routeId}, ${data.departureTime}–${data.endTime || '21:00'})?`;
+  if (deferred) {
+    confirmMsg += ` Chuyến đang vận hành trong ca (${currentTrip.departureTime}–${currentTrip.endTime || '21:00'}) — thay đổi sẽ được áp dụng khi xe về bến (${stationName(currentTrip.startStation)}).`;
+  } else if (currentTrip && currentTrip.status !== 'SCHEDULED' && outsideNewWindow) {
+    const onboard = Number(currentTrip.passengers) || 0;
+    confirmMsg += onboard > 0
+      ? ` Do ngoài khung giờ đồng hồ hệ thống (${formatClockHMS(clockSec)}), chuyến sẽ chuyển về CHỜ CHẠY và đưa ${onboard} hành khách về hàng chờ.`
+      : ` Do ngoài khung giờ đồng hồ hệ thống (${formatClockHMS(clockSec)}), chuyến sẽ chuyển về CHỜ CHẠY.`;
+  } else if (currentTrip && currentTrip.status === 'SCHEDULED' && depSec != null && !outsideNewWindow) {
+    confirmMsg += ` Đã tới giờ theo đồng hồ hệ thống (${formatClockHMS(clockSec)}), chuyến sẽ tự động khởi hành ngay.`;
+  }
   const ok = await confirmAction({
     title: `Xác nhận cập nhật chuyến ${data.tripId}?`,
-    message: `Lưu thay đổi cho chuyến ${data.tripId} (xe ${data.busId}, tuyến ${data.routeId}, xuất phát ${data.departureTime})?`,
-    confirmLabel: 'Lưu thay đổi',
+    message: confirmMsg,
+    confirmLabel: deferred ? 'Hẹn áp dụng khi về bến' : 'Lưu thay đổi',
     danger: false
   });
   if (!ok) return;
   try {
     const r = await api('/api/trip/update', data);
     render(r.dashboard);
+    await syncBackendLogs();
     closeEditModal();
-    notifier.toast(r.message, 'success');
+    notifier.toast(r.message, r.deferred ? 'warning' : 'success');
   } catch (err) {
     notifier.toast(err.message, 'error');
   }
 });
+$('#editBusSelect').addEventListener('change', syncEditModalClockState);
+$('#editDepartureTime').addEventListener('input', syncEditModalClockState);
+$('#editEndTime')?.addEventListener('input', syncEditModalClockState);
 $('#closeEditModal').addEventListener('click', closeEditModal);
 $('#cancelEditModal').addEventListener('click', closeEditModal);
-$('#editTripModal').addEventListener('click', e => { if (e.target === $('#editTripModal')) closeEditModal(); });
+let editBackdropDown = false;
+$('#editTripModal').addEventListener('pointerdown', e => { editBackdropDown = e.target === $('#editTripModal'); });
+$('#editTripModal').addEventListener('click', e => {
+  const shouldClose = editBackdropDown && e.target === $('#editTripModal');
+  editBackdropDown = false;
+  if (shouldClose) closeEditModal();
+});
 
 $('#saveSqliteBtn').addEventListener('click', async () => {
   try {

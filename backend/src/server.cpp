@@ -100,10 +100,43 @@ int HttpServer::run(){
                     if(ok) {if(field(form,"destinationStationId").empty()){ok=false;err="Hãy chọn điểm đến.";}else ok=engine_.registerWaiting(p.id,field(form,"stationId"),&err,field(form,"destinationStationId"));}
                     message=ok?"Đã đăng ký chờ xe và phân công nếu có chuyến phù hợp.":err;
                 }else if(path=="/api/trip/create"){
-                    Trip t;t.id=field(form,"tripId");t.busId=field(form,"busId");t.routeId=field(form,"routeId");t.departureTime=field(form,"departureTime");t.freeSeats=intField(form,"freeSeats");ok=engine_.addTrip(t,&err);if(ok){if(engine_.autoRun()){engine_.startAllScheduledTrips();message="Đã thêm chuyến; xe khởi hành theo lịch.";}else{message="Đã thêm chuyến mới ở trạng thái chờ khởi hành.";}}else message=err;
+                    Trip t;t.id=field(form,"tripId");t.busId=field(form,"busId");t.routeId=field(form,"routeId");t.departureTime=field(form,"departureTime");t.endTime=field(form,"endTime");t.freeSeats=intField(form,"freeSeats");ok=engine_.addTrip(t,&err);if(ok){if(engine_.autoRun()){engine_.startAllScheduledTrips();message="Đã thêm chuyến; xe khởi hành theo lịch.";}else{message="Đã thêm chuyến mới ở trạng thái chờ khởi hành.";}}else message=err;
                 }else if(path=="/api/trip/update"){
-                    Trip t;t.busId=field(form,"busId");t.routeId=field(form,"routeId");t.departureTime=field(form,"departureTime");t.freeSeats=intField(form,"freeSeats");ok=engine_.updateTrip(field(form,"tripId"),t,&err);message=ok?"Đã cập nhật chuyến xe.":err;
-                }else if(path=="/api/trip/delete"){ok=engine_.deleteTrip(field(form,"tripId"),&err);message=ok?"Đã xóa chuyến xe.":err;
+                    const std::string tid=field(form,"tripId");
+                    bool hadStarted=false;
+                    const std::size_t prevOnboard=engine_.passengersOn(tid).size();
+                    for(const auto& existing:engine_.trips()) if(existing.id==tid){hadStarted=existing.started;break;}
+                    Trip t;t.busId=field(form,"busId");t.routeId=field(form,"routeId");t.departureTime=field(form,"departureTime");t.endTime=field(form,"endTime");t.freeSeats=intField(form,"freeSeats");
+                    ok=engine_.updateTrip(tid,t,&err);
+                    if(ok){
+                        const Trip* after=nullptr;
+                        for(const auto& existing:engine_.trips()) if(existing.id==tid){after=&existing;break;}
+                        if(after && after->pendingAction==PendingAction::Update){
+                            extraJson=",\"deferred\":true";
+                            message="Thay đổi chuyến "+tid+" (xe "+after->pendingBusId+", tuyến "+after->pendingRouteId+", "+after->pendingDepartureTime+"–"+after->pendingEndTime+") sẽ được áp dụng khi xe về bến.";
+                        }else if(hadStarted && after && !after->started){
+                            message="Đã cập nhật chuyến "+tid+": khung giờ "+after->departureTime+"–"+after->endTime+" ngoài đồng hồ hệ thống nên chuyển về CHỜ CHẠY";
+                            if(prevOnboard>0) message+=" và đưa "+std::to_string(prevOnboard)+" hành khách về hàng chờ.";
+                            else message+=".";
+                        }else if(!hadStarted && after && after->started){
+                            message="Đã cập nhật chuyến "+tid+": đã tới giờ khởi hành "+after->departureTime+" theo đồng hồ hệ thống nên xe tự động khởi hành.";
+                        }else{
+                            message="Đã cập nhật chuyến xe.";
+                        }
+                    }else message=err;
+                }else if(path=="/api/trip/delete"){
+                    const std::string tid=field(form,"tripId");
+                    ok=engine_.deleteTrip(tid,&err);
+                    if(ok){
+                        const Trip* after=nullptr;
+                        for(const auto& existing:engine_.trips()) if(existing.id==tid){after=&existing;break;}
+                        if(after && after->pendingAction==PendingAction::Delete){
+                            extraJson=",\"deferred\":true";
+                            message="Yêu cầu xóa chuyến "+tid+" sẽ được áp dụng khi xe về bến.";
+                        }else{
+                            message="Đã xóa chuyến xe.";
+                        }
+                    }else message=err;
                 }else if(path=="/api/start"){ok=engine_.startTrip(field(form,"tripId"),&err);message=ok?"Đã khởi động chuyến. Xe xử lý trạm hiện tại và bắt đầu thời gian dừng.":err;
                 }else if(path=="/api/arrive-next"){ok=engine_.arriveAtNextStation(field(form,"tripId"),&err);message=ok?"Đã mô phỏng xe đến trạm kế tiếp.":err;
                 }else if(path=="/api/tick"){int sec=intField(form,"seconds",1);if(sec<1||sec>86400){err="Thời gian mô phỏng phải từ 1 đến 86400 giây.";}else{engine_.startAllScheduledTrips();engine_.tickSeconds(sec);lastTick=std::chrono::steady_clock::now();ok=true;message="Đã tiến thời gian mô phỏng "+std::to_string(sec)+" giây.";}

@@ -10,6 +10,7 @@ namespace bus {
 
 enum class QueueMode { FIFO, Priority };
 enum class TripStatus { Scheduled, Moving, Arrived, Stopped, Congested };
+enum class PendingAction { None = 0, Update = 1, Delete = 2 };
 enum class PersonType { FacultyStaff, DisabledStudent, FinalYearStudent, OtherStudent };
 
 struct Station { std::string id, name, campus; double x = 0.0, y = 0.0; };
@@ -23,7 +24,7 @@ struct Bus {
     int replacementCount = 0;
 };
 struct Trip {
-    std::string id, busId, routeId, departureTime, schoolCode;
+    std::string id, busId, routeId, departureTime, endTime, schoolCode;
     int freeSeats = 0;
     TripStatus status = TripStatus::Scheduled;
     std::size_t currentIndex = 0;
@@ -36,6 +37,8 @@ struct Trip {
     bool rotationPending = false;
     int completedLaps = 0;
     std::vector<int> delayByStop;
+    PendingAction pendingAction = PendingAction::None;
+    std::string pendingBusId, pendingRouteId, pendingDepartureTime, pendingEndTime;
 };
 struct Person { std::string id, name; PersonType type = PersonType::OtherStudent; bool disabled = false, finalYear = false; };
 struct QueueEntry { std::string personId, stationId, assignedTripId, destinationStationId; int basePriority = 4, boost = 0; std::uint64_t registrationSeq = 0; };
@@ -96,7 +99,10 @@ class Engine {
     std::vector<std::size_t> eligibleTripIndices(const std::string& stationId, const std::string& excludeTrip = "") const;
     bool assignEntry(QueueEntry& entry, const std::string& excludeTrip = "");
     void assignUnassignedWaiting();
-    void processCurrentStop(Trip& trip);
+    void processCurrentStop(Trip& trip, bool allowBoarding = true);
+    bool applyTripUpdateImmediate(const std::string& id, const Trip& updated, std::string* error = nullptr, bool recordReschedule = true);
+    bool applyTripDeleteImmediate(const std::string& id, std::string* error = nullptr, bool returnOnboardToQueue = false, const std::string& returnStation = "");
+    bool handleReturnToDepot(const std::string& tripId, const std::string& arrivedStation);
     void rebuildIndices();
     void rotateBusVehicle(const std::string& busId);
     int offsetToStop(const Trip& trip, std::size_t stopIndex) const;
@@ -150,6 +156,7 @@ public:
     std::string logsJson(std::uint64_t sinceSeq = 0) const;
     std::string trafficLogJson() const;
     static bool validTime(const std::string& value);
+    static std::string defaultEndTime(const std::string& departureTime);
     static const std::string& defaultSchoolCode();
     static bool validSchoolCode(const std::string& value);
 };

@@ -207,7 +207,12 @@ export function animateKpiValue(el, nextText) {
  * Spring entrance & exit for Dialogs, Popovers, and Object Inspector.
  */
 export function springPopIn(el, fromY = 10) {
-  if (!el || prefersReducedMotion()) return;
+  if (!el) return;
+  if (el._closeCancel) {
+    el._closeCancel();
+    el._closeCancel = null;
+  }
+  if (prefersReducedMotion()) return;
   springAnimate(
     el,
     (p) => ({
@@ -223,22 +228,45 @@ export function springDialogClose(modal, dialog, onDone) {
     if (onDone) onDone();
     return;
   }
+  if (dialog && dialog._closeCancel) {
+    dialog._closeCancel();
+    dialog._closeCancel = null;
+  }
   if (!dialog || prefersReducedMotion() || typeof dialog.animate !== 'function') {
     modal.hidden = true;
     if (onDone) onDone();
     return;
   }
+  let finished = false;
+  const durationMs = 135;
   const anim = dialog.animate(
     [
       { opacity: 1, transform: 'translate3d(0, 0, 0) scale(1)' },
       { opacity: 0, transform: 'translate3d(0, 8px, 0) scale(0.96)' }
     ],
-    { duration: 135, easing: 'cubic-bezier(0.4, 0, 1, 1)', fill: 'none' }
+    { duration: durationMs, easing: 'cubic-bezier(0.4, 0, 1, 1)', fill: 'none' }
   );
-  anim.onfinish = () => {
+  const complete = () => {
+    if (finished) return;
+    finished = true;
+    clearTimeout(fallbackTimer);
+    if (dialog._closeCancel === cancel) dialog._closeCancel = null;
     modal.hidden = true;
     if (onDone) onDone();
   };
+  const cancel = () => {
+    if (finished) return;
+    finished = true;
+    clearTimeout(fallbackTimer);
+    anim.cancel();
+    if (dialog._closeCancel === cancel) dialog._closeCancel = null;
+  };
+  dialog._closeCancel = cancel;
+  const fallbackTimer = setTimeout(() => {
+    anim.cancel();
+    complete();
+  }, durationMs + 45);
+  anim.onfinish = complete;
 }
 
 /**
@@ -274,8 +302,8 @@ export function playFlipStack(beforeTops) {
 export function attachSpringButtons(root = document) {
   let pressedBtn = null;
   root.addEventListener('pointerdown', (e) => {
-    if (prefersReducedMotion()) return;
-    const btn = e.target.closest('button:not(:disabled), .fleet-row-card, .route-card');
+    if (prefersReducedMotion() || e.button !== 0) return;
+    const btn = e.target.closest('button:not(:disabled), .route-card');
     if (!btn || typeof btn.animate !== 'function') return;
     pressedBtn = btn;
     btn.style.transform = 'scale(0.968)';
@@ -285,7 +313,7 @@ export function attachSpringButtons(root = document) {
     const btn = pressedBtn;
     pressedBtn = null;
     btn.style.transform = '';
-    if (!prefersReducedMotion()) {
+    if (btn.isConnected && !prefersReducedMotion()) {
       springAnimate(
         btn,
         (p) => ({ transform: `scale(${(0.968 + 0.032 * p).toFixed(4)})` }),

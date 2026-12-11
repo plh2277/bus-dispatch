@@ -263,9 +263,10 @@
                 <label>Giờ xuất phát<input name="departureTime" value="09:00" required></label>
               </div>
               <div class="form-row-2">
-                <label>Ghế trống ban đầu: tự động</label>
+                <label>Giờ kết thúc<input name="endTime" value="21:00" required></label>
                 <div class="form-end"><button class="btn-primary" type="submit">Tạo chuyến</button></div>
               </div>
+              <p class="muted-note">Ghế trống ban đầu được tự động tính theo sức chứa xe.</p>
               <div id="tripFormMessage" class="inline-result" role="status" aria-live="polite"></div>
             </form>
           </details>
@@ -489,7 +490,10 @@
         <input type="hidden" name="tripId" id="editTripId">
         <label>Xe<select name="busId" id="editBusSelect"></select></label>
         <label>Tuyến<select name="routeId" id="editRouteSelect"></select></label>
-        <label>Giờ khởi hành (HH:MM)<input name="departureTime" id="editDepartureTime" required></label>
+        <div class="form-row-2">
+          <label>Giờ khởi hành (HH:MM)<input name="departureTime" id="editDepartureTime" required></label>
+          <label>Giờ kết thúc (HH:MM)<input name="endTime" id="editEndTime" required></label>
+        </div>
         <label>Ghế trống hiện tại<input id="editFreeSeats" type="number" readonly></label>
         <p id="editModalHint" class="muted-note" hidden></p>
         <div class="modal-actions">

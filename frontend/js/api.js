@@ -21,19 +21,29 @@ export async function api(path, data) {
 
 const TIME_RE = /^([01]\d|2[0-3]):[0-5]\d$|^(\d{4})-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01]) ([01]\d|2[0-3]):[0-5]\d$/;
 
+function timeMinutes(value = '') {
+  const m = String(value || '').trim().match(/([01]\d|2[0-3]):([0-5]\d)$/);
+  return m ? Number(m[1]) * 60 + Number(m[2]) : -1;
+}
+
 export function validateTripInput(data, buses = [], trips = [], exceptTrip = "") {
   const tripId = String(data.tripId || '').trim();
   const busId = String(data.busId || '').trim();
   const routeId = String(data.routeId || '').trim();
   const departureTime = String(data.departureTime || '').trim();
+  const endTime = String(data.endTime || '').trim();
   const seats = Number(data.freeSeats);
 
   if (!tripId) return 'Mã chuyến không được để trống.';
   if (!busId) return 'Hãy chọn mã xe hợp lệ.';
-  const assigned = trips.find(t => t.busId === busId && t.id !== exceptTrip);
+  const assigned = trips.find(t => t.id !== exceptTrip && (t.busId === busId || (t.pendingAction === 'UPDATE' && t.pendingBusId === busId)));
   if (assigned) return `Xe ${busId} đã được phân công chuyến ${assigned.id}.`;
   if (!routeId) return 'Hãy chọn mã tuyến hợp lệ.';
   if (!TIME_RE.test(departureTime)) return 'Giờ khởi hành phải theo định dạng HH:MM hoặc YYYY-MM-DD HH:MM.';
+  if (endTime) {
+    if (!TIME_RE.test(endTime)) return 'Giờ kết thúc phải theo định dạng HH:MM hoặc YYYY-MM-DD HH:MM.';
+    if (timeMinutes(endTime) <= timeMinutes(departureTime)) return 'Giờ kết thúc chuyến phải lớn hơn giờ khởi hành.';
+  }
   return null;
 }
 

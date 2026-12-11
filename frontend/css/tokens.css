@@ -44,10 +44,12 @@
   --border-strong: #354868;
   --ring-focus: rgba(20, 184, 166, 0.45);
 
-  /* Ink Hierarchy (Contrast >= 5.0:1 on surface-1/2) */
+  /* Ink Hierarchy (Contrast >= 5.5:1 on surface-1/2/3 & selected rows) */
   --text-primary: #f3f6fc;
   --text-secondary: #a3b1c6;
-  --text-muted: #8292ab;
+  --text-muted: #94a3b8;
+  --text-placeholder: #94a3b8;
+  --row-selected-bg: rgba(20, 184, 166, 0.13);
 
   /* Brand Identity Tile (Restrained solid surface tint + hairline border, no gradient/glow) */
   --brand-bg: #13232c;
@@ -147,7 +149,9 @@ html[data-theme="light"] {
 
   --text-primary: #18181b;
   --text-secondary: #3f3f46;
-  --text-muted: #6b6b76;
+  --text-muted: #52525c;
+  --text-placeholder: #5a5a64;
+  --row-selected-bg: #eef7f5;
 
   /* Brand Identity Tile (Warm alabaster-veridian tint + subtle hairline border) */
   --brand-bg: #e8f1ef;
@@ -156,8 +160,8 @@ html[data-theme="light"] {
 
   --accent-primary: #0d9488;
   --accent-primary-hover: #0f766e;
-  --accent-primary-soft: rgba(13, 148, 136, 0.12);
-  --accent-primary-text: #0f766e;
+  --accent-primary-soft: #dff1ee;
+  --accent-primary-text: #095852;
 
   /* WCAG AA Button Surfaces */
   --btn-primary-bg: #0f766e;
@@ -168,16 +172,16 @@ html[data-theme="light"] {
   --btn-danger-ink: #ffffff;
 
   --accent-info: #2563eb;
-  --accent-info-soft: rgba(37, 99, 235, 0.11);
+  --accent-info-soft: #e4edfd;
   --accent-info-text: #1d4ed8;
 
   --accent-warn: #d97706;
-  --accent-warn-soft: rgba(217, 119, 6, 0.13);
-  --accent-warn-text: #92400e;
+  --accent-warn-soft: #fef0d6;
+  --accent-warn-text: #8a3c0c;
 
   --accent-danger: #e11d48;
   --accent-danger-hover: #be123c;
-  --accent-danger-soft: rgba(225, 29, 72, 0.11);
+  --accent-danger-soft: #fce4e9;
   --accent-danger-text: #9f1239;
 
   --shadow-xs: 0 1px 2px rgba(24, 24, 27, 0.05);

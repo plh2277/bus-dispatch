@@ -37,6 +37,15 @@ export class NotificationCenter {
     if (type === 'PASSENGER_BOARD' || type === 'PASSENGER_ALIGHT') {
       return { severity: 'success', icon: '✓', label: 'Hành khách', durationMs: 3600, isStepTick: false };
     }
+    if (type === 'TRIP_CHANGE_QUEUED') {
+      return { severity: 'warning', icon: '◷', label: 'Chờ về bến', durationMs: 5600, isStepTick: false };
+    }
+    if (type === 'TRIP_CHANGE_APPLIED') {
+      return { severity: 'success', icon: '✓', label: 'Đã áp dụng', durationMs: 5600, isStepTick: false };
+    }
+    if (type === 'TRIP_SHIFT_ENDED') {
+      return { severity: 'info', icon: '⚑', label: 'Hết ca', durationMs: 4800, isStepTick: false };
+    }
     if (type === 'LAP_COMPLETED' || type === 'VEHICLE_ROTATE') {
       return { severity: 'success', icon: '↻', label: 'Hoàn tất vòng', durationMs: 4000, isStepTick: false };
     }
@@ -272,12 +281,22 @@ export class NotificationCenter {
       else this.queue.push(item);
 
       if (this.active.size >= MAX_VISIBLE_TOASTS) {
+        let evictId = null;
         for (const [id, activeEntry] of this.active.entries()) {
           if (activeEntry.isStepTick && !activeEntry.leaving) {
-            this.dismiss(id);
+            evictId = id;
             break;
           }
         }
+        if (evictId == null) {
+          for (const [id, activeEntry] of this.active.entries()) {
+            if (!activeEntry.leaving && !activeEntry.el.classList.contains('sev-error')) {
+              evictId = id;
+              break;
+            }
+          }
+        }
+        if (evictId != null) this.dismiss(evictId);
       }
     } else {
       this.queue.push(item);
@@ -329,7 +348,13 @@ export function bindConfirmModal() {
   document.querySelector('#confirmOkBtn')?.addEventListener('click', () => finish(true));
   document.querySelector('#confirmCancelBtn')?.addEventListener('click', () => finish(false));
   document.querySelector('#closeConfirmModal')?.addEventListener('click', () => finish(false));
-  modal.addEventListener('click', e => { if (e.target === modal) finish(false); });
+  let backdropDown = false;
+  modal.addEventListener('pointerdown', e => { backdropDown = e.target === modal; });
+  modal.addEventListener('click', e => {
+    const shouldClose = backdropDown && e.target === modal;
+    backdropDown = false;
+    if (shouldClose) finish(false);
+  });
   document.addEventListener('keydown', e => {
     if (e.key === 'Escape' && !modal.hidden) {
       e.stopImmediatePropagation();

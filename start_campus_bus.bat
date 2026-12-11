@@ -67,9 +67,17 @@ shift
 goto :parse_args
 :args_done
 
-:: 3. Tu dong bien dich neu chua co build\bus_dispatch.exe hoac duoc yeu cau --rebuild
+:: 3. Tu dong bien dich neu chua co build\bus_dispatch.exe, ma nguon C++ moi hon, hoac duoc yeu cau --rebuild
 set "EXE_PATH=build\bus_dispatch.exe"
 if not exist "%EXE_PATH%" set "FORCE_REBUILD=1"
+if exist "%EXE_PATH%" if "%FORCE_REBUILD%"=="0" (
+    for /f "usebackq delims=" %%R in (`powershell -NoProfile -ExecutionPolicy Bypass -Command "$exe=(Get-Item '%EXE_PATH%').LastWriteTimeUtc; $newer=Get-ChildItem -Path 'backend' -Recurse -Include *.cpp,*.hpp | Where-Object { $_.LastWriteTimeUtc -gt $exe } | Select-Object -First 1; if($newer){ '1' } else { '0' }"`) do (
+        if "%%R"=="1" (
+            echo [*] Phat hien ma nguon C++ da cap nhat - tu dong bien dich lai...
+            set "FORCE_REBUILD=1"
+        )
+    )
+)
 
 if "%FORCE_REBUILD%"=="1" (
     echo [..] Dang bien dich may chu C++17 ^(%EXE_PATH%^)...

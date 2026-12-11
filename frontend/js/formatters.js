@@ -66,6 +66,11 @@ export function formatDispatchStatus(status = '') {
   if (!s) return '';
   if (s.startsWith('FREE_')) return `Còn ${s.slice(5)} ghế trống`;
   const labels = {
+    SCHEDULED: 'Chờ chạy',
+    PENDING_UPDATE: 'Chờ sửa về bến',
+    PENDING_DELETE: 'Chờ xóa về bến',
+    DELETED: 'Đã xóa',
+    SHIFT_END: 'Hết ca',
     WAITING: 'Đang chờ',
     MOVING: 'Đang chạy',
     STOPPED: 'Dừng đón',
@@ -81,8 +86,10 @@ export function formatDispatchStatus(status = '') {
 }
 
 export function updateSelectOptionsPreservingSelection(select, optionsHtml) {
+  if (select._lastOptionsHtml === optionsHtml) return;
   const selectedValue = select.value;
   select.innerHTML = optionsHtml;
+  select._lastOptionsHtml = optionsHtml;
   if ([...select.options].some(option => option.value === selectedValue)) {
     select.value = selectedValue;
   }
