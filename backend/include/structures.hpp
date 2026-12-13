@@ -10,11 +10,12 @@ namespace bus {
 
 // CircularLinkedList: luu lo trinh cac tram khep kin cua mot tuyen xe buyt.
 // Chon cau truc nay vi xe chay vong tron (tram cuoi noi truc tiep ve tram dau).
-// Do phuc tap: pushBack O(n), at(i) O(n), indexOf O(n), toVector O(n), bo nho O(n).
+// Do phuc tap: pushBack O(1), at(i) O(n), indexOf O(n), toVector O(n), bo nho O(n).
 template <typename T>
 class CircularLinkedList {
     struct Node { T value; Node* next; explicit Node(const T& v) : value(v), next(nullptr) {} };
     Node* head_ = nullptr;
+    Node* tail_ = nullptr;
     std::size_t size_ = 0;
 public:
     CircularLinkedList() = default;
@@ -24,21 +25,21 @@ public:
         if (this != &other) { clear(); for (const auto& v : other.toVector()) pushBack(v); }
         return *this;
     }
-    CircularLinkedList(CircularLinkedList&& other) noexcept : head_(other.head_), size_(other.size_) { other.head_ = nullptr; other.size_ = 0; }
+    CircularLinkedList(CircularLinkedList&& other) noexcept : head_(other.head_), tail_(other.tail_), size_(other.size_) { other.head_ = nullptr; other.tail_ = nullptr; other.size_ = 0; }
     CircularLinkedList& operator=(CircularLinkedList&& other) noexcept {
-        if (this != &other) { clear(); head_ = other.head_; size_ = other.size_; other.head_ = nullptr; other.size_ = 0; }
+        if (this != &other) { clear(); head_ = other.head_; tail_ = other.tail_; size_ = other.size_; other.head_ = nullptr; other.tail_ = nullptr; other.size_ = 0; }
         return *this;
     }
     void clear() noexcept {
         if (!head_) return;
         Node* cur = head_->next;
         while (cur != head_) { Node* next = cur->next; delete cur; cur = next; }
-        delete head_; head_ = nullptr; size_ = 0;
+        delete head_; head_ = nullptr; tail_ = nullptr; size_ = 0;
     }
     void pushBack(const T& value) {
         Node* node = new Node(value);
-        if (!head_) { head_ = node; node->next = node; }
-        else { Node* tail = head_; while (tail->next != head_) tail = tail->next; tail->next = node; node->next = head_; }
+        if (!head_) { head_ = tail_ = node; node->next = node; }
+        else { tail_->next = node; node->next = head_; tail_ = node; }
         ++size_;
     }
     std::size_t size() const noexcept { return size_; }
@@ -108,15 +109,27 @@ public:
     std::size_t size() const noexcept { return data_.size(); }
 };
 
-// ChainedHashMap: bang bam tra cuu nhanh theo ma xe (busId) va ma chuyen (tripId),
-// xu ly va cham bang phuong phap noi ket (Separate Chaining).
-// Do phuc tap trung binh: put/get/erase/contains O(1); truong hop xau nhat O(n); bo nho O(n + B).
+// ChainedHashMap: bang bam tra cuu nhanh theo ma xe (busId), ma chuyen (tripId), ma tuyen (routeId) va ma hanh khach (personId),
+// xu ly va cham bang phuong phap noi ket (Separate Chaining) va tu dong rehash khi he so tai > 0.75.
+// Do phuc tap trung binh: put/get/erase/contains O(1); rehash O(n + B); truong hop xau nhat O(n); bo nho O(n + B).
 template <typename K, typename V, typename Hash = std::hash<K>>
 class ChainedHashMap {
     struct Node { K key; V value; Node* next; Node(const K& k, const V& v, Node* n) : key(k), value(v), next(n) {} };
+    static constexpr double kMaxLoadFactor = 0.75;
     std::vector<Node*> buckets_;
     std::size_t size_ = 0;
     Hash hash_{};
+    static std::size_t nextPrime(std::size_t n) {
+        if (n <= 3) return 3;
+        if (n % 2 == 0) ++n;
+        for (;; n += 2) {
+            bool prime = true;
+            for (std::size_t d = 3; d <= n / d; d += 2) {
+                if (n % d == 0) { prime = false; break; }
+            }
+            if (prime) return n;
+        }
+    }
 public:
     explicit ChainedHashMap(std::size_t bucketCount = 101) : buckets_(bucketCount ? bucketCount : 1, nullptr) {}
     ~ChainedHashMap() { clear(); }
@@ -128,17 +141,37 @@ public:
         return *this;
     }
     void clear() noexcept { for (Node*& head : buckets_) { while (head) { Node* n = head; head = head->next; delete n; } } size_ = 0; }
+    void rehash(std::size_t newBucketCount) {
+        if (newBucketCount < 1) newBucketCount = 1;
+        std::vector<Node*> nextBuckets(newBucketCount, nullptr);
+        for (Node* head : buckets_) {
+            while (head) {
+                Node* next = head->next;
+                auto idx = hash_(head->key) % newBucketCount;
+                head->next = nextBuckets[idx];
+                nextBuckets[idx] = head;
+                head = next;
+            }
+        }
+        buckets_.swap(nextBuckets);
+    }
     bool put(const K& key, const V& value) {
+        if (buckets_.empty()) buckets_.assign(1, nullptr);
         auto idx = hash_(key) % buckets_.size();
         for (Node* n = buckets_[idx]; n; n = n->next) if (n->key == key) { n->value = value; return false; }
+        if (static_cast<double>(size_ + 1) > static_cast<double>(buckets_.size()) * kMaxLoadFactor) {
+            rehash(nextPrime(buckets_.size() * 2 + 1));
+            idx = hash_(key) % buckets_.size();
+        }
         buckets_[idx] = new Node(key, value, buckets_[idx]); ++size_; return true;
     }
-    V* get(const K& key) { auto idx = hash_(key) % buckets_.size(); for (Node* n = buckets_[idx]; n; n = n->next) if (n->key == key) return &n->value; return nullptr; }
-    const V* get(const K& key) const { auto idx = hash_(key) % buckets_.size(); for (Node* n = buckets_[idx]; n; n = n->next) if (n->key == key) return &n->value; return nullptr; }
-    bool erase(const K& key) { auto idx = hash_(key) % buckets_.size(); Node** p = &buckets_[idx]; while (*p) { if ((*p)->key == key) { Node* n = *p; *p = n->next; delete n; --size_; return true; } p = &((*p)->next); } return false; }
+    V* get(const K& key) { if (buckets_.empty()) return nullptr; auto idx = hash_(key) % buckets_.size(); for (Node* n = buckets_[idx]; n; n = n->next) if (n->key == key) return &n->value; return nullptr; }
+    const V* get(const K& key) const { if (buckets_.empty()) return nullptr; auto idx = hash_(key) % buckets_.size(); for (Node* n = buckets_[idx]; n; n = n->next) if (n->key == key) return &n->value; return nullptr; }
+    bool erase(const K& key) { if (buckets_.empty()) return false; auto idx = hash_(key) % buckets_.size(); Node** p = &buckets_[idx]; while (*p) { if ((*p)->key == key) { Node* n = *p; *p = n->next; delete n; --size_; return true; } p = &((*p)->next); } return false; }
     bool contains(const K& key) const { return get(key) != nullptr; }
     std::size_t size() const noexcept { return size_; }
     std::size_t bucketCount() const noexcept { return buckets_.size(); }
+    double loadFactor() const noexcept { return buckets_.empty() ? 0.0 : static_cast<double>(size_) / static_cast<double>(buckets_.size()); }
 };
 
 } // namespace bus

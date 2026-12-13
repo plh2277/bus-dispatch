@@ -81,6 +81,8 @@ class Engine {
     std::vector<ImportError> importErrors_;
     ChainedHashMap<std::string, std::size_t> tripIndex_{127};
     ChainedHashMap<std::string, std::size_t> busIndex_{127};
+    ChainedHashMap<std::string, std::size_t> routeIndex_{31};
+    ChainedHashMap<std::string, std::size_t> personIndex_{127};
     QueueMode queueMode_ = QueueMode::Priority;
     bool autoRun_ = false;
     std::uint64_t simElapsedSeconds_ = 0;

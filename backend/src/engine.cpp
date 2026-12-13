@@ -58,15 +58,21 @@ struct QueueBefore {
 }
 
 Engine::Engine(std::uint32_t seed) : rng_(seed ? seed : std::random_device{}()) {}
-Route* Engine::routeById(const std::string& id) { for (auto& r : routes_) if (r.id == id) return &r; return nullptr; }
-const Route* Engine::routeById(const std::string& id) const { for (const auto& r : routes_) if (r.id == id) return &r; return nullptr; }
+Route* Engine::routeById(const std::string& id) { auto p = routeIndex_.get(id); return p && *p < routes_.size() ? &routes_[*p] : nullptr; }
+const Route* Engine::routeById(const std::string& id) const { auto p = routeIndex_.get(id); return p && *p < routes_.size() ? &routes_[*p] : nullptr; }
 Bus* Engine::busById(const std::string& id) { auto p = busIndex_.get(id); return p && *p < buses_.size() ? &buses_[*p] : nullptr; }
 const Bus* Engine::busById(const std::string& id) const { auto p = busIndex_.get(id); return p && *p < buses_.size() ? &buses_[*p] : nullptr; }
 Trip* Engine::tripById(const std::string& id) { auto p = tripIndex_.get(id); return p && *p < trips_.size() ? &trips_[*p] : nullptr; }
 const Trip* Engine::tripById(const std::string& id) const { auto p = tripIndex_.get(id); return p && *p < trips_.size() ? &trips_[*p] : nullptr; }
-Person* Engine::personById(const std::string& id) { for (auto& p : people_) if (p.id == id) return &p; return nullptr; }
-const Person* Engine::personById(const std::string& id) const { for (const auto& p : people_) if (p.id == id) return &p; return nullptr; }
-void Engine::rebuildIndices() { tripIndex_.clear(); busIndex_.clear(); for (std::size_t i=0;i<trips_.size();++i) tripIndex_.put(trips_[i].id,i); for (std::size_t i=0;i<buses_.size();++i) busIndex_.put(buses_[i].id,i); }
+Person* Engine::personById(const std::string& id) { auto p = personIndex_.get(id); return p && *p < people_.size() ? &people_[*p] : nullptr; }
+const Person* Engine::personById(const std::string& id) const { auto p = personIndex_.get(id); return p && *p < people_.size() ? &people_[*p] : nullptr; }
+void Engine::rebuildIndices() {
+    tripIndex_.clear(); busIndex_.clear(); routeIndex_.clear(); personIndex_.clear();
+    for (std::size_t i = 0; i < trips_.size(); ++i) tripIndex_.put(trips_[i].id, i);
+    for (std::size_t i = 0; i < buses_.size(); ++i) busIndex_.put(buses_[i].id, i);
+    for (std::size_t i = 0; i < routes_.size(); ++i) routeIndex_.put(routes_[i].id, i);
+    for (std::size_t i = 0; i < people_.size(); ++i) personIndex_.put(people_[i].id, i);
+}
 void Engine::recordEvent(const std::string& type, const std::string& message,
                          const std::string& tripId, const std::string& busId,
                          const std::string& routeId, const std::string& stationId,
@@ -113,7 +119,7 @@ bool Engine::addRoute(const std::string& id, const std::string& name, const std:
         if (normalized.secondsToNext <= 0) normalized.secondsToNext = normalized.minutesToNext * 60;
         route.stops.pushBack(normalized);
     }
-    routes_.push_back(std::move(route)); return true;
+    routes_.push_back(std::move(route)); routeIndex_.put(id, routes_.size() - 1); return true;
 }
 
 bool Engine::migrateLegacyDemoRoutes(std::string* error) {
@@ -197,6 +203,7 @@ bool Engine::migrateLegacyDemoRoutes(std::string* error) {
         replacement.push_back(std::move(route));
     }
     routes_=std::move(replacement);
+    rebuildIndices();
 
     const std::map<std::string,std::string> preferredByBus={
         {"CX01","C01"},{"CX02","C04"},{"CX03","C02"},{"CX04","C02"},
@@ -590,7 +597,7 @@ bool Engine::deleteTrip(const std::string& id, std::string* error) {
 bool Engine::addPerson(const Person& p, std::string* error) {
     if(p.id.empty()||p.name.empty()){if(error)*error="Mã và tên người dùng không được để trống.";return false;}
     if(personById(p.id)){if(error)*error="Mã người dùng đã tồn tại.";return false;}
-    people_.push_back(p); return true;
+    people_.push_back(p); personIndex_.put(p.id, people_.size()-1); return true;
 }
 std::vector<std::size_t> Engine::eligibleTripIndices(const std::string& stationId, const std::string& excludeTrip) const {
     std::vector<std::size_t> out;

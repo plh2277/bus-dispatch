@@ -3,7 +3,7 @@
 Hệ thống mô phỏng, quản lý và điều phối xe buýt nội bộ khuôn viên trường đại học theo thời gian thực, xây dựng bằng **C++17 + SQLite 3 + Giao diện Web Split-Canvas Operations Workbench (HTML/CSS/ES Modules)**.
 
 > **Tài liệu hướng dẫn trực quan có ảnh chụp minh họa từng bước (PDF 10 trang — Phiên bản V5):** [HUONG_DAN_SU_DUNG_CAMPUS_BUS.pdf](docs/HUONG_DAN_SU_DUNG_CAMPUS_BUS.pdf)
-> **Bản đồ tri thức kiến trúc mã nguồn (Graphify — 786 nodes, 1.684 edges, 41 cụm):** [GRAPH_REPORT.md](graphify-out/GRAPH_REPORT.md) · [graph.html](graphify-out/graph.html)
+> **Bản đồ tri thức kiến trúc mã nguồn (Graphify — 840 nodes, 2.035 edges, 40 cụm):** [GRAPH_REPORT.md](graphify-out/GRAPH_REPORT.md) · [graph.html](graphify-out/graph.html)
 
 ---
 
@@ -65,7 +65,7 @@ Toàn bộ cấu trúc dữ liệu cốt lõi được tự cài đặt trong [b
 | `CircularLinkedList<Stop>` | Lưu lộ trình vòng kín của 3 tuyến `C01–C03` | `pushBack`: `O(1)` · duyệt vòng `S` trạm: `O(S)` |
 | `LinkedQueue<QueueEntry>` | Hàng đợi hành khách chế độ `FIFO` | `push`: `O(1)` · `pop`: `O(1)` |
 | `BinaryHeap<QueueEntry, Cmp>` | Hàng đợi ưu tiên chế độ `Priority` (Min-Heap) | `push`: `O(log W)` · `pop`: `O(log W)` · `top`: `O(1)` |
-| `ChainedHashMap<K, V>` | Bảng băm nối kết riêng (`rehash` khi tải > `0.75`) tra cứu xe/chuyến | `put / get / erase`: trung bình `O(1)` |
+| `ChainedHashMap<K, V>` | Bảng băm nối kết riêng (`rehash` khi tải > `0.75`) tra cứu xe/chuyến/tuyến/hành khách | `put / get / erase`: trung bình `O(1)` |
 
 Chi tiết thuật toán và lược đồ API xem thêm tại [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
 
@@ -171,7 +171,7 @@ g++ -std=c++17 -O2 -Ibackend/include backend/src/engine.cpp backend/src/storage.
 
 ## 7. Kiểm thử tự động
 
-1. **79 bài kiểm thử đơn vị & nghiệp vụ C++ (`test_main` / `CTest`):**
+1. **93 bài kiểm thử đơn vị & nghiệp vụ C++ (`test_main` / `CTest`):**
    ```bash
    ctest --test-dir build/cmake --output-on-failure
    ```
@@ -209,7 +209,7 @@ bus-dispatch/
 │   │   ├── server.cpp               # REST API & phục vụ tệp tĩnh an toàn
 │   │   └── main.cpp                 # CLI (--port, --db, --frontend, --resume), khởi tạo mới mặc định
 │   └── tests/
-│       ├── test_main.cpp            # 79 bài kiểm thử C++ (CTDL, nghiệp vụ, kẹt xe, SQLite WAL)
+│       ├── test_main.cpp            # 93 bài kiểm thử C++ (CTDL, nghiệp vụ, kẹt xe, SQLite WAL)
 │       └── http_smoke.py            # 12 nhóm kiểm thử tích hợp HTTP thời gian thực
 ├── frontend/
 │   ├── DESIGN.md                    # Đặc tả hệ thống màu baoyu-design + chuyển động Animate UI
@@ -233,9 +233,9 @@ bus-dispatch/
 │   ├── TEST_REPORT.md               # Báo cáo kết quả kiểm thử tổng hợp
 │   └── HUONG_DAN_SU_DUNG_CAMPUS_BUS.pdf
 └── graphify-out/
-    ├── GRAPH_REPORT.md              # Báo cáo phân tích đồ thị tri thức (God Nodes, 41 cộng đồng)
+    ├── GRAPH_REPORT.md              # Báo cáo phân tích đồ thị tri thức (God Nodes, 40 cộng đồng)
     ├── graph.html                   # Đồ thị tương tác trực quan mở bằng trình duyệt
-    └── graph.json                   # Dữ liệu đồ thị chuẩn GraphRAG (786 nodes, 1.684 edges)
+    └── graph.json                   # Dữ liệu đồ thị chuẩn GraphRAG (840 nodes, 2.035 edges)
 ```
 
 ## Cập nhật điều phối
