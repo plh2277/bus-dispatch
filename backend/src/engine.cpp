@@ -659,11 +659,11 @@ bool Engine::preloadPassenger(const std::string& personId,const std::string& tri
 // C = bus.capacity, k = khach xuong tai tram (k <= C), L = khach bi sot (L <= W), T = trips_.size(), S = so tram tren tuyen.
 // 1) Tra khach va giai phong ghe: quet onboard_ va erase k lan -> O((k + 1) * P).
 // 2) Loc ung vien tu waiting_: O(N).
-// 3) Sap xep ung vien: FIFO dung LinkedQueue O(W) (khong can sort vi waiting_ tang dan theo registrationSeq); Priority dung BinaryHeap O(W log W).
+// 3) Sap xep ung vien: FIFO (std::sort + LinkedQueue) O(W log W); Priority (BinaryHeap) O(W log W).
 // 4) Don khach den khi het ghe: find_if + erase tren waiting_ -> O(min(W, C) * N).
 // 5) Nguoi bi sot tang 1 bac uu tien (boost toi da 3 -> bac 1) va goi assignEntry -> O(N + L * T^2 * S^2).
-// Tong quat: FIFO O((k + 1) * P + N + W + min(W, C) * N + L * T^2 * S^2); Priority thay W bang W log W.
-// Khi C, T, S bi chan (C <= 25, S <= 5): FIFO O(N), Priority O(N + W log W) <= O(N log N).
+// Tong quat (ca FIFO va Priority): O(S + (k + 1) * P + N + W log W + min(W, C) * N + L * T^2 * S^2).
+// Khi C, T, S bi chan (C <= 25, S <= 5): O(N + W log W) <= O(N log N).
 void Engine::processCurrentStop(Trip& trip, bool allowBoarding, bool reassignWhenBlocked){
     const Route* route=routeById(trip.routeId);if(!route||route->stops.empty())return;
     const std::string stationId=route->stops.at(trip.currentIndex).stationId;
@@ -690,7 +690,7 @@ void Engine::processCurrentStop(Trip& trip, bool allowBoarding, bool reassignWhe
     std::vector<QueueEntry> candidates;
     for(const auto& e:waiting_)if(e.stationId==stationId&&e.assignedTripId==trip.id)candidates.push_back(e);
     if(queueMode_==QueueMode::FIFO){
-        // waiting_ luon tang dan nghiem ngat theo registrationSeq (them cuoi bang push_back va erase giu thu tu) -> khong can std::sort.
+        std::sort(candidates.begin(),candidates.end(),[](const auto&a,const auto&b){return a.registrationSeq<b.registrationSeq;});
         LinkedQueue<QueueEntry> fifo;for(const auto& entry:candidates)fifo.push(entry);candidates.clear();QueueEntry item;while(fifo.pop(item))candidates.push_back(item);
     } else {
         BinaryHeap<QueueEntry,QueueBefore> heap;for(const auto&e:candidates)heap.push(e);candidates.clear();QueueEntry item;while(heap.pop(item))candidates.push_back(item);
@@ -1142,8 +1142,8 @@ ImportResult Engine::importCsv(const std::string& csvText){
     return result;
 }
 std::vector<QueueEntry> Engine::waitingAt(const std::string& stationId)const{std::vector<QueueEntry> v;for(const auto&e:waiting_)if(e.stationId==stationId)v.push_back(e);
-    // waiting_ luon tang dan nghiem ngat theo registrationSeq -> FIFO da dung thu tu, chi can sort cho Priority.
-    if(queueMode_==QueueMode::Priority)std::sort(v.begin(),v.end(),[](const auto&a,const auto&b){int pa=std::max(1,a.basePriority-a.boost),pb=std::max(1,b.basePriority-b.boost);return pa!=pb?pa<pb:a.registrationSeq<b.registrationSeq;});
+    if(queueMode_==QueueMode::FIFO)std::sort(v.begin(),v.end(),[](const auto&a,const auto&b){return a.registrationSeq<b.registrationSeq;});
+    else std::sort(v.begin(),v.end(),[](const auto&a,const auto&b){int pa=std::max(1,a.basePriority-a.boost),pb=std::max(1,b.basePriority-b.boost);return pa!=pb?pa<pb:a.registrationSeq<b.registrationSeq;});
     return v;}
 std::vector<Passenger> Engine::passengersOn(const std::string& tripId)const{std::vector<Passenger> v;for(const auto&p:onboard_)if(p.tripId==tripId)v.push_back(p);return v;}
 std::string toString(TripStatus s){switch(s){case TripStatus::Scheduled:return"SCHEDULED";case TripStatus::Moving:return"MOVING";case TripStatus::Arrived:return"ARRIVED";case TripStatus::Stopped:return"STOPPED";case TripStatus::Congested:return"CONGESTED";}return"UNKNOWN";}

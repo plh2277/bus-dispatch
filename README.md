@@ -3,7 +3,7 @@
 Hệ thống mô phỏng, quản lý và điều phối xe buýt nội bộ khuôn viên trường đại học theo thời gian thực, xây dựng bằng **C++17 + SQLite 3 + Giao diện Web Split-Canvas Operations Workbench (HTML/CSS/ES Modules)**.
 
 > **Tài liệu hướng dẫn trực quan có ảnh chụp minh họa từng bước (PDF 10 trang — Phiên bản V5):** [HUONG_DAN_SU_DUNG_CAMPUS_BUS.pdf](docs/HUONG_DAN_SU_DUNG_CAMPUS_BUS.pdf)
-> **Bản đồ tri thức kiến trúc mã nguồn (Graphify — 844 nodes, 2.074 edges, 39 cụm):** [GRAPH_REPORT.md](graphify-out/GRAPH_REPORT.md) · [graph.html](graphify-out/graph.html)
+> **Bản đồ tri thức kiến trúc mã nguồn (Graphify — 841 nodes, 2.095 edges, 32 cụm):** [GRAPH_REPORT.md](graphify-out/GRAPH_REPORT.md) · [graph.html](graphify-out/graph.html)
 
 ---
 
@@ -233,9 +233,9 @@ bus-dispatch/
 │   ├── TEST_REPORT.md               # Báo cáo kết quả kiểm thử tổng hợp
 │   └── HUONG_DAN_SU_DUNG_CAMPUS_BUS.pdf
 └── graphify-out/
-    ├── GRAPH_REPORT.md              # Báo cáo phân tích đồ thị tri thức (God Nodes, 39 cộng đồng)
+    ├── GRAPH_REPORT.md              # Báo cáo phân tích đồ thị tri thức (God Nodes, 32 cộng đồng)
     ├── graph.html                   # Đồ thị tương tác trực quan mở bằng trình duyệt
-    └── graph.json                   # Dữ liệu đồ thị chuẩn GraphRAG (844 nodes, 2.074 edges)
+    └── graph.json                   # Dữ liệu đồ thị chuẩn GraphRAG (841 nodes, 2.095 edges)
 ```
 
 ## Cập nhật điều phối

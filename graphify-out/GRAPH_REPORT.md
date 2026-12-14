@@ -1,77 +1,71 @@
 # Graph Report - bus-dispatch-main  (2026-12-14)
 
 ## Corpus Check
-- 9 files · ~56,304 words
+- 5 files · ~56,250 words
 - Verdict: corpus is large enough that graph structure adds value.
 
 ## Summary
-- 844 nodes · 2074 edges · 39 communities (37 shown, 2 thin omitted)
-- Extraction: 93% EXTRACTED · 7% INFERRED · 0% AMBIGUOUS · INFERRED: 151 edges (avg confidence: 0.91)
+- 841 nodes · 2095 edges · 32 communities (31 shown, 1 thin omitted)
+- Extraction: 92% EXTRACTED · 8% INFERRED · 0% AMBIGUOUS · INFERRED: 162 edges (avg confidence: 0.91)
 - Token cost: 0 input · 0 output
 
 ## Community Hubs (Navigation)
+- Core Dispatch Engine Class
+- Custom Data Structures & Indices
 - Releases, REST API & Tests
-- HTTP Server & Person Types
 - Jam Tracking & Pending Actions
 - Navigation & Excel Audit Specs
+- SQLite WAL Storage Layer
 - Campus Network SVG Diagram
 - HTTP Smoke & Demo Scripts
 - Frontend API & Form Validation
-- Core Dispatch Engine Class
-- Engine Queue & Tick Loop
 - Campus Network PNG Preview
-- SQLite WAL Storage Layer
-- ChainedHashMap & Entity Indices
-- Trip Lifecycle & Depot Apply
-- Trip Model & Scheduling State
+- POSIX/Winsock HTTP Utilities
 - Animate UI Motion & Themes
-- 3D Campus Map Renderer
-- Person Lookup & Stations Map
-- Toast Notification Center
-- Fleet UI & Select Controls
-- CircularLinkedList Route Loop
-- Dashboard Sync & CSV UI
-- LinkedQueue FIFO Structure
+- Fleet Cards & Modal Controls
+- Trip Model & Scheduling State
 - Engine Header & ETA Result
-- Bus Fleet & Plate Pool Model
-- Queue Modes & Traffic Events
-- Simulation Log Event Model
-- Priority Queue Entry Model
-- BinaryHeap Priority Queue
-- Trip Creation & Validation
+- 3D Campus Map Renderer
+- Toast Notification Center
+- Engine Internal Containers
+- C++ Unit Test Harness
+- Station Topology & Coordinates
 - Simulation Clock & Telemetry
+- Priority Queue Entry Model
+- Simulation Log Event Model
+- Bus Fleet & Plate Pool Model
+- Entity Lookups & Person Model
 - Route, Stop & Stops Model
-- HashMap Chain Node
-- Passenger Assignment & Priority
-- CSV Import Error Model
-- ETA & Active Jam Calculation
-- Dispatch Formatters & Campuses
+- Dispatch Formatters & Timers
+- HttpServer Class & Loop
+- Dashboard Sync & CSV Import UI
 - TripStatus Enum States
-- LinkedQueue Internal Node
+- Onboard Passenger Model
+- PersonType Priority Enum
 
 ## God Nodes (most connected - your core abstractions)
-1. `Engine` - 154 edges
+1. `Engine` - 155 edges
 2. `Trip` - 39 edges
-3. `ChainedHashMap` - 25 edges
-4. `Frontend ES Modules Architecture (tokens, motion, notifications, map3d)` - 24 edges
-5. `NotificationCenter` - 23 edges
-6. `Custom Data Structures and Complexity Guarantees` - 22 edges
-7. `LinkedQueue` - 21 edges
-8. `CircularLinkedList` - 21 edges
-9. `Engine Core Operations & Verified Asymptotic Complexity` - 20 edges
-10. `BinaryHeap` - 19 edges
+3. `ChainedHashMap` - 26 edges
+4. `Engine Core Operations & Verified Asymptotic Complexity (v3.1.2.1, O(N + W log W))` - 25 edges
+5. `Frontend ES Modules Architecture (tokens, motion, notifications, map3d)` - 24 edges
+6. `NotificationCenter` - 23 edges
+7. `CircularLinkedList` - 22 edges
+8. `Custom Data Structures and Complexity Guarantees` - 22 edges
+9. `LinkedQueue` - 21 edges
+10. `renderMap()` - 20 edges
 
 ## Surprising Connections (you probably didn't know these)
-- `ChainedHashMap<K, V> O(1) Average Entity Lookup (Auto-Rehash Load Factor > 0.75)` --references--> `ChainedHashMap`  [EXTRACTED]
-  HUONG_DAN_SU_DUNG_CAMPUS_BUS.pdf → backend/include/structures.hpp
-- `Phần 6 — Nhật ký điều phối (Giờ mô phỏng), Nút chuông & Đổi Sáng/Tối` --conceptually_related_to--> `NotificationCenter`  [INFERRED]
-  docs/HUONG_DAN_SU_DUNG_CAMPUS_BUS.pdf → frontend/js/notifications.js
-- `SQLite 3 WAL Persistence (busy_timeout 5000ms), end_time/Pending State & Clean/--resume Startup` --conceptually_related_to--> `SqliteStore::load()`  [INFERRED]
-  HUONG_DAN_SU_DUNG_CAMPUS_BUS.pdf → backend/src/storage.cpp
-- `SQLite 3 WAL Persistence, busy_timeout & Clean Startup (--resume)` --conceptually_related_to--> `SqliteStore::save()`  [INFERRED]
-  docs/HUONG_DAN_SU_DUNG_CAMPUS_BUS.pdf → backend/src/storage.cpp
-- `SQLite 3 WAL Persistence (busy_timeout 5000ms), end_time/Pending State & Clean/--resume Startup` --conceptually_related_to--> `SqliteStore::save()`  [INFERRED]
-  HUONG_DAN_SU_DUNG_CAMPUS_BUS.pdf → backend/src/storage.cpp
+- `Dual Passenger Queue Modes and Starvation Boost` --semantically_similar_to--> `Spring Dialogs, FLIP Toast Stack, and Tactile Buttons`  [INFERRED] [semantically similar]
+  README.md → frontend/DESIGN.md
+- `250ms In-Place DOM Reconciliation & Focus-Safe Controls` --conceptually_related_to--> `renderFleetList()`  [INFERRED]
+  docs/HUONG_DAN_SU_DUNG_CAMPUS_BUS.pdf → frontend/js/app.js
+- `250ms In-Place DOM Reconciliation & Focus-Safe Controls` --conceptually_related_to--> `updateFleetRowCard()`  [INFERRED]
+  docs/HUONG_DAN_SU_DUNG_CAMPUS_BUS.pdf → frontend/js/app.js
+- `250ms In-Place DOM Reconciliation & Focus-Safe Controls` --conceptually_related_to--> `updateSelectOptionsPreservingSelection()`  [INFERRED]
+  docs/HUONG_DAN_SU_DUNG_CAMPUS_BUS.pdf → frontend/js/formatters.js
+- `WCAG AA Flattened Fleet UI, Type Hierarchy & Static Connection Dot (v3.1.0)` --conceptually_related_to--> `createFleetRowCard()`  [INFERRED]
+  docs/HUONG_DAN_SU_DUNG_CAMPUS_BUS.pdf → frontend/js/app.js
 
 ## Import Cycles
 - None detected.
@@ -97,175 +91,151 @@
 - **Three-Tier QA Verification Pyramid (C++ Unit + HTTP/SQLite + Browser E2E)** — docs_test_report_qa_overview, docs_test_report_cpp_unit_suite, docs_test_report_http_redesign_checks, docs_test_report_e2e_browser_ui [EXTRACTED 1.00]
 - **Core Campus Bus Dispatch & Persistence Capabilities** — readme_campus_network_and_fleet, readme_queue_dispatch_modes, readme_localized_traffic_jam_model, readme_csv_six_column_audit, readme_sqlite_wal_clean_start [EXTRACTED 1.00]
 
-## Communities (39 total, 2 thin omitted)
+## Communities (32 total, 1 thin omitted)
 
-### Community 0 - "Releases, REST API & Tests"
+### Community 0 - "Core Dispatch Engine Class"
 Cohesion: 0.05
-Nodes (62): main(), Backend HTTP Smoke Test Report (11/11 PASS: Static UI, 5-Campus Seed, AutoRun Logs, Traffic Log, SQLite Recovery), Directional Traffic & Lane Geometry Regression Report (TC53, TC56, TC65-TC67; SUMMARY 67/0), Baseline Backend Core Test Report (TC01-TC77; SUMMARY 77/0), SQLite::SQLite3 External Package, Winsock2 (ws2_32) Windows Socket Library, CMake Project bus_dispatch (C++17), Library Target bus_core (engine.cpp, storage.cpp) (+54 more)
+Nodes (66): Engine, autoRun_, eventSeq_, logSeq_, queueMode_, registrationSeq_, rng_, simElapsedSeconds_ (+58 more)
 
-### Community 1 - "HTTP Server & Person Types"
+### Community 1 - "Custom Data Structures & Indices"
 Cohesion: 0.05
-Nodes (27): PersonType, DisabledStudent, FacultyStaff, FinalYearStudent, OtherStudent, HttpServer, dbPath_, frontendDir_ (+19 more)
+Nodes (37): busIndex_, personIndex_, routeIndex_, tripIndex_, BinaryHeap, before_, data_, ChainedHashMap (+29 more)
 
-### Community 2 - "Jam Tracking & Pending Actions"
-Cohesion: 0.08
-Nodes (46): activeStationJamSeconds_, PendingAction, Delete, None, Update, delayByStop, start_campus_bus.bat Automatic C++ Source Freshness Rebuild & Port Isolation, Clock-Synchronized Trip Editing (#simClock Sync) (+38 more)
+### Community 2 - "Releases, REST API & Tests"
+Cohesion: 0.07
+Nodes (50): Backend HTTP Smoke Test Report (11/11 PASS: Static UI, 5-Campus Seed, AutoRun Logs, Traffic Log, SQLite Recovery), Directional Traffic & Lane Geometry Regression Report (TC53, TC56, TC65-TC67; SUMMARY 67/0), Baseline Backend Core Test Report (TC01-TC77; SUMMARY 77/0), REST API Protocol (16 Endpoint Rows), C++ Unit & Business Logic Suite (95/95 PASS, SUMMARY|95|0, TC01-TC91), E2E Browser Visual Verification (1440x900 Split-Canvas Workbench, baoyu-design Tokens, Animate UI Spring Motion), HTTP Integration & Redesign Verification (verify_redesign.py 2/2 PASS + http_smoke.py 12/12 PASS), Campus Bus QA Verification Report (14/12/2026, v3.1.2.1) (+42 more)
 
-### Community 3 - "Navigation & Excel Audit Specs"
+### Community 3 - "Jam Tracking & Pending Actions"
+Cohesion: 0.07
+Nodes (46): activeStationJamSeconds_, PendingAction, Delete, None, Update, delayByStop, departureTime, endTime (+38 more)
+
+### Community 4 - "Navigation & Excel Audit Specs"
 Cohesion: 0.05
 Nodes (34): Phần 7B — Bảng Đánh Giá Yêu Cầu Cơ Bản & Yêu Cầu Nâng Cao (Excel), v3.1.0 90/90 C++ Unit Tests & Multi-Layer Automated Verification Suite, assert, fs, headerBlock, html, js, path (+26 more)
 
-### Community 4 - "Campus Network SVG Diagram"
+### Community 5 - "SQLite WAL Storage Layer"
+Cohesion: 0.10
+Nodes (30): SqliteStore, Engine::defaultSchoolCode(), main(), col(), Db, p, ensureColumn(), exec() (+22 more)
+
+### Community 6 - "Campus Network SVG Diagram"
 Cohesion: 0.14
 Nodes (41): Bus 01 (#2875d5, on A->B lane), Bus 02 (#d58b24, on F->G lane), Bus 03 (#239b75, on B->C lane), Bus 04 (#cf3f38 Red Alert Halo, on K->B lane), Bus 05 (#7857b8, on C->D lane), Bus 06 (#3d9dad, on E->K lane), Bus 07 (#cc6841, on K->G lane), Bus 08 (#2875d5, on L->J lane) (+33 more)
 
-### Community 5 - "HTTP Smoke & Demo Scripts"
+### Community 7 - "HTTP Smoke & Demo Scripts"
 Cohesion: 0.09
 Nodes (12): logs(), post(), main(), request(), start_server(), stop_server(), arrow(), esc() (+4 more)
 
-### Community 6 - "Frontend API & Form Validation"
+### Community 8 - "Frontend API & Form Validation"
 Cohesion: 0.08
 Nodes (30): timeMinutes(), validateRegisterInput(), validateTrafficInput(), validateTripInput(), addDispatchLogEntry(), $all(), appendBackendEvents(), buildBackendNotification() (+22 more)
-
-### Community 7 - "Core Dispatch Engine Class"
-Cohesion: 0.06
-Nodes (9): Engine, autoRun_, eventSeq_, logSeq_, registrationSeq_, rng_, simElapsedSeconds_, Engine::validSchoolCode() (+1 more)
-
-### Community 8 - "Engine Queue & Tick Loop"
-Cohesion: 0.12
-Nodes (19): Engine::activeJamSecondsAt(), Engine::addRoute(), Engine::busById(), Engine::cancelWaiting(), Engine::Engine(), Engine::logsJson(), Engine::passengersOn(), Engine::rebuildIndices() (+11 more)
 
 ### Community 9 - "Campus Network PNG Preview"
 Cohesion: 0.14
 Nodes (30): Bidirectional Dual-Lane Road Network (19 Segments, 2 Separate Lanes Each), Bus 01 (Blue Marker on A-B Segment), Bus 02 (Amber Marker on F-G Segment), Bus 03 (Green Marker on B-C Segment), Bus 04 (Red Ring Alert Marker on B-K Segment), Bus 05 (Purple Marker on C-D Segment), Bus 06 (Teal Marker on E-K Segment), Bus 07 (Terracotta Marker on G-K Segment) (+22 more)
 
-### Community 10 - "SQLite WAL Storage Layer"
-Cohesion: 0.17
-Nodes (20): SqliteStore, Engine::defaultSchoolCode(), col(), Db, p, ensureColumn(), exec(), hasColumn() (+12 more)
+### Community 10 - "POSIX/Winsock HTTP Utilities"
+Cohesion: 0.15
+Nodes (13): closeSocket(), decode(), field(), HttpServer::HttpServer(), HttpServer::run(), intField(), json(), parseForm() (+5 more)
 
-### Community 11 - "ChainedHashMap & Entity Indices"
-Cohesion: 0.16
-Nodes (12): busIndex_, personIndex_, routeIndex_, tripIndex_, ChainedHashMap, buckets_, hash_, kMaxLoadFactor (+4 more)
+### Community 11 - "Animate UI Motion & Themes"
+Cohesion: 0.18
+Nodes (22): Frontend ES Modules Architecture (tokens, motion, notifications, map3d), TabsContents Directional Panel Transition, closeEditModal(), nowClock(), ROAD_LANE_OFFSET, animateKpiValue(), animateTabPanelIn(), attachSpringButtons() (+14 more)
 
-### Community 12 - "Trip Lifecycle & Depot Apply"
-Cohesion: 0.24
-Nodes (14): departureSeconds(), Engine::applyTripUpdateImmediate(), Engine::arriveAtNextStation(), Engine::deleteTrip(), Engine::eligibleTripIndices(), Engine::etaMinutes(), Engine::handleReturnToDepot(), Engine::migrateLegacyDemoRoutes() (+6 more)
+### Community 12 - "Fleet Cards & Modal Controls"
+Cohesion: 0.18
+Nodes (21): buildBusOptions(), buildRouteOptions(), createCampusCard(), createFleetRowCard(), openEditModal(), render(), renderDispatchLogs(), renderFleetList() (+13 more)
 
 ### Community 13 - "Trip Model & Scheduling State"
-Cohesion: 0.09
-Nodes (22): Trip, busId, completedLaps, currentIndex, departureTime, dwellRemaining, endTime, freeSeats (+14 more)
+Cohesion: 0.10
+Nodes (21): Trip, busId, completedLaps, currentIndex, dwellRemaining, freeSeats, id, lastDwellSeconds (+13 more)
 
-### Community 14 - "Animate UI Motion & Themes"
-Cohesion: 0.24
-Nodes (18): Frontend ES Modules Architecture (tokens, motion, notifications, map3d), animateKpiValue(), animateTabPanelIn(), attachSpringButtons(), createMotionHighlight(), sync(), kpiNumericState, playFlipStack() (+10 more)
+### Community 14 - "Engine Header & ETA Result"
+Cohesion: 0.13
+Nodes (3): EtaResult, minutes, tripId
 
 ### Community 15 - "3D Campus Map Renderer"
 Cohesion: 0.21
-Nodes (20): esc(), stationName(), statusMeta(), applyMapLayerVisibility(), busAnimations, drawCampusBuilding(), drawTree(), getDepotForRoute() (+12 more)
+Nodes (19): stationName(), statusMeta(), applyMapLayerVisibility(), busAnimations, drawCampusBuilding(), drawTree(), getDepotForRoute(), linePath() (+11 more)
 
-### Community 16 - "Person Lookup & Stations Map"
-Cohesion: 0.11
-Nodes (16): people_, stations_, Person, disabled, finalYear, id, name, type (+8 more)
+### Community 17 - "Engine Internal Containers"
+Cohesion: 0.15
+Nodes (13): importErrors_, people_, simEvents_, trips_, waiting_, ImportError, line, raw (+5 more)
 
-### Community 18 - "Fleet UI & Select Controls"
+### Community 18 - "C++ Unit Test Harness"
 Cohesion: 0.20
-Nodes (16): Phần 1 — Bàn điều khiển trung tâm & Bản đồ 3D (v3.1.0), createCampusCard(), createFleetRowCard(), formatClockHMS(), formatWaitCountdown(), isTripDeferredByClock(), parseDepartureSeconds(), renderFleetList() (+8 more)
+Nodes (4): findWait(), fixture(), hasPassenger(), test()
 
-### Community 19 - "CircularLinkedList Route Loop"
+### Community 19 - "Station Topology & Coordinates"
 Cohesion: 0.18
-Nodes (7): startIndex, CircularLinkedList, head_, tail_, CircularLinkedList<Stop>, Đồ_Án_Nhóm (2).xlsx — Đề tài STT 1 Project Rubric, Phần 7A — Bảng Đánh Giá Yêu Cầu Chung & CTDL (Đồ_Án_Nhóm (2).xlsx)
+Nodes (10): stations_, Station, campus, id, name, x, y, seedDemoData() (+2 more)
 
-### Community 20 - "Dashboard Sync & CSV UI"
-Cohesion: 0.24
-Nodes (16): api(), buildBusOptions(), buildRouteOptions(), openEditModal(), refresh(), render(), renderCsvAuditTable(), renderIncidentLog() (+8 more)
-
-### Community 21 - "LinkedQueue FIFO Structure"
-Cohesion: 0.21
-Nodes (4): LinkedQueue, head_, tail_, LinkedQueue<QueueEntry>
-
-### Community 22 - "Engine Header & ETA Result"
-Cohesion: 0.17
-Nodes (8): onboard_, EtaResult, minutes, tripId, Passenger, destinationStationId, personId, tripId
-
-### Community 23 - "Bus Fleet & Plate Pool Model"
-Cohesion: 0.20
-Nodes (9): Bus, capacity, id, plate, plateCursor, replacementCount, replacementPlates, buses_ (+1 more)
-
-### Community 24 - "Queue Modes & Traffic Events"
-Cohesion: 0.24
-Nodes (9): queueMode_, traffic_, QueueMode, FIFO, Priority, Engine::priorityFor(), Engine::processCurrentStop(), toString() (+1 more)
-
-### Community 25 - "Simulation Log Event Model"
-Cohesion: 0.18
-Nodes (11): simEvents_, SimEvent, busId, message, routeId, seq, stationId, status (+3 more)
-
-### Community 26 - "Priority Queue Entry Model"
-Cohesion: 0.18
-Nodes (10): waiting_, QueueEntry, assignedTripId, basePriority, boost, destinationStationId, personId, registrationSeq (+2 more)
-
-### Community 27 - "BinaryHeap Priority Queue"
-Cohesion: 0.38
-Nodes (5): BinaryHeap, before_, data_, BinaryHeap<QueueEntry, Compare>, Custom Data Structures and Complexity Guarantees
-
-### Community 28 - "Trip Creation & Validation"
-Cohesion: 0.24
-Nodes (6): Engine::addBus(), Engine::addTrip(), Engine::defaultEndTime(), Engine::importCsv(), Engine::rotateBusVehicle(), trim()
-
-### Community 29 - "Simulation Clock & Telemetry"
+### Community 20 - "Simulation Clock & Telemetry"
 Cohesion: 0.20
 Nodes (7): simStepCount_, TrafficEvent, affectedTrips, delayMinutes, eventSeq, stationId, timestamp
 
-### Community 30 - "Route, Stop & Stops Model"
+### Community 21 - "Priority Queue Entry Model"
 Cohesion: 0.20
+Nodes (9): QueueEntry, assignedTripId, basePriority, boost, destinationStationId, personId, registrationSeq, stationId (+1 more)
+
+### Community 22 - "Simulation Log Event Model"
+Cohesion: 0.20
+Nodes (10): SimEvent, busId, message, routeId, seq, stationId, status, timestamp (+2 more)
+
+### Community 23 - "Bus Fleet & Plate Pool Model"
+Cohesion: 0.22
+Nodes (8): Bus, capacity, id, plate, plateCursor, replacementCount, replacementPlates, buses_
+
+### Community 24 - "Entity Lookups & Person Model"
+Cohesion: 0.25
+Nodes (6): Person, disabled, finalYear, id, name, type
+
+### Community 25 - "Route, Stop & Stops Model"
+Cohesion: 0.22
 Nodes (9): routes_, Route, id, name, stops, Stop, minutesToNext, secondsToNext (+1 more)
 
-### Community 31 - "HashMap Chain Node"
-Cohesion: 0.22
-Nodes (7): Node, key, next, value, Node, next, value
+### Community 26 - "Dispatch Formatters & Timers"
+Cohesion: 0.39
+Nodes (9): formatClockHMS(), formatWaitCountdown(), isTripDeferredByClock(), parseDepartureSeconds(), setTextIfChanged(), simClockTimeOfDaySec(), syncEditModalClockState(), updateFleetRowCard() (+1 more)
 
-### Community 32 - "Passenger Assignment & Priority"
-Cohesion: 0.28
-Nodes (5): Engine::addPerson(), Engine::applyTripDeleteImmediate(), Engine::assignUnassignedWaiting(), Engine::preloadPassenger(), Engine::registerWaiting()
+### Community 27 - "HttpServer Class & Loop"
+Cohesion: 0.25
+Nodes (6): HttpServer, dbPath_, frontendDir_, port_, Cross-Platform Single-Threaded select() TCP HTTP Server & Simulation Loop, Local 4-Layer Client-Server Architecture
 
-### Community 33 - "CSV Import Error Model"
-Cohesion: 0.22
-Nodes (9): importErrors_, ImportError, line, raw, reason, ImportResult, errors, imported (+1 more)
+### Community 28 - "Dashboard Sync & CSV Import UI"
+Cohesion: 0.50
+Nodes (8): api(), refresh(), renderCsvAuditTable(), runCsvImport(), submitForm(), syncBackendLogs(), syncConnectionState(), normalizeBackendMessage()
 
-### Community 34 - "ETA & Active Jam Calculation"
-Cohesion: 0.29
-Nodes (3): Engine::assignEntry(), Engine::dashboardJson(), Engine::reportTraffic()
-
-### Community 35 - "Dispatch Formatters & Campuses"
-Cohesion: 0.33
-Nodes (6): renderDispatchLogs(), setHtmlIfChanged(), CAMPUS_NAME_MAP, classifyDispatchCategory(), formatDispatchStatus(), SCHOOL_DISPLAY_NAME
-
-### Community 36 - "TripStatus Enum States"
+### Community 29 - "TripStatus Enum States"
 Cohesion: 0.33
 Nodes (6): TripStatus, Arrived, Congested, Moving, Scheduled, Stopped
 
-### Community 38 - "LinkedQueue Internal Node"
-Cohesion: 0.50
-Nodes (3): Node, next, value
+### Community 30 - "Onboard Passenger Model"
+Cohesion: 0.40
+Nodes (5): onboard_, Passenger, destinationStationId, personId, tripId
+
+### Community 31 - "PersonType Priority Enum"
+Cohesion: 0.40
+Nodes (5): PersonType, DisabledStudent, FacultyStaff, FinalYearStudent, OtherStudent
 
 ## Knowledge Gaps
-- **110 isolated node(s):** `buckets_`, `p`, `p`, `head_`, `head_` (+105 more)
-  These have ≤1 connection - possible missing edges or undocumented components. (Counts symbols only; 258 node(s) total have ≤1 connection when file, concept and rationale nodes are included.)
-- **2 thin communities (<3 nodes) omitted from report** — run `graphify query` to explore isolated nodes.
+- **110 isolated node(s):** `Inline Theme Pre-Hydration Script and Stylesheets`, `TabsContents Directional Panel Transition`, `Directional Traffic & Lane Geometry Regression Report (TC53, TC56, TC65-TC67; SUMMARY 67/0)`, `Campus Background & Terrain Layer (CAMPUS Oval)`, `Scheduled` (+105 more)
+  These have ≤1 connection - possible missing edges or undocumented components. (Counts symbols only; 256 node(s) total have ≤1 connection when file, concept and rationale nodes are included.)
+- **1 thin communities (<3 nodes) omitted from report** — run `graphify query` to explore isolated nodes.
 
 ## Suggested Questions
 _Questions this graph is uniquely positioned to answer:_
 
-- **Why does `Engine` connect `Core Dispatch Engine Class` to `Releases, REST API & Tests`, `HTTP Server & Person Types`, `Jam Tracking & Pending Actions`, `Engine Queue & Tick Loop`, `SQLite WAL Storage Layer`, `ChainedHashMap & Entity Indices`, `Trip Lifecycle & Depot Apply`, `Trip Model & Scheduling State`, `Person Lookup & Stations Map`, `Engine Header & ETA Result`, `Bus Fleet & Plate Pool Model`, `Queue Modes & Traffic Events`, `Simulation Log Event Model`, `Priority Queue Entry Model`, `Trip Creation & Validation`, `Simulation Clock & Telemetry`, `Route, Stop & Stops Model`, `Passenger Assignment & Priority`, `CSV Import Error Model`, `ETA & Active Jam Calculation`?**
-  _High betweenness centrality (0.248) - this node is a cross-community bridge._
-- **Are the 3 inferred relationships involving `Engine` (e.g. with `main()` and `main()`) actually correct?**
-  _`Engine` has 3 INFERRED edges - model-reasoned connections that need verification._
-- **What connects `buckets_`, `p`, `p` to the rest of the system?**
+- **Why does `Engine` connect `Core Dispatch Engine Class` to `Custom Data Structures & Indices`, `Releases, REST API & Tests`, `Jam Tracking & Pending Actions`, `SQLite WAL Storage Layer`, `POSIX/Winsock HTTP Utilities`, `Trip Model & Scheduling State`, `Engine Header & ETA Result`, `Engine Internal Containers`, `C++ Unit Test Harness`, `Station Topology & Coordinates`, `Simulation Clock & Telemetry`, `Priority Queue Entry Model`, `Simulation Log Event Model`, `Bus Fleet & Plate Pool Model`, `Entity Lookups & Person Model`, `Route, Stop & Stops Model`, `HttpServer Class & Loop`, `Onboard Passenger Model`?**
+  _High betweenness centrality (0.263) - this node is a cross-community bridge._
+- **Are the 4 inferred relationships involving `Engine` (e.g. with `main()` and `HttpServer::run()`) actually correct?**
+  _`Engine` has 4 INFERRED edges - model-reasoned connections that need verification._
+- **What connects `Inline Theme Pre-Hydration Script and Stylesheets`, `TabsContents Directional Panel Transition`, `Directional Traffic & Lane Geometry Regression Report (TC53, TC56, TC65-TC67; SUMMARY 67/0)` to the rest of the system?**
   _110 weakly-connected nodes found - possible documentation gaps or missing edges._
-- **Should `Releases, REST API & Tests` be split into smaller, more focused modules?**
-  _Cohesion score 0.05438184663536776 - nodes in this community are weakly interconnected._
-- **Why does `90/90 C++ Unit Tests (NEW01-03, TC01-86, V3_CLOCK), 36 Frontend Tests & HTTP Integration Suites` connect `Jam Tracking & Pending Actions` to `HTTP Server & Person Types`, `Navigation & Excel Audit Specs`, `HTTP Smoke & Demo Scripts`?**
-  _High betweenness centrality (0.076) - this node is a cross-community bridge._
-- **Are the 2 inferred relationships involving `Frontend ES Modules Architecture (tokens, motion, notifications, map3d)` (e.g. with `Split-Canvas Operations Workbench UI` and `E2E Browser Visual Verification (1440x900 Split-Canvas Workbench, baoyu-design Tokens, Animate UI Spring Motion)`) actually correct?**
-  _`Frontend ES Modules Architecture (tokens, motion, notifications, map3d)` has 2 INFERRED edges - model-reasoned connections that need verification._
-- **Should `HTTP Server & Person Types` be split into smaller, more focused modules?**
-  _Cohesion score 0.053005464480874315 - nodes in this community are weakly interconnected._
+- **Should `Core Dispatch Engine Class` be split into smaller, more focused modules?**
+  _Cohesion score 0.05028571428571429 - nodes in this community are weakly interconnected._
+- **Why does `90/90 C++ Unit Tests (NEW01-03, TC01-86, V3_CLOCK), 36 Frontend Tests & HTTP Integration Suites` connect `Jam Tracking & Pending Actions` to `C++ Unit Test Harness`, `Navigation & Excel Audit Specs`, `HTTP Smoke & Demo Scripts`?**
+  _High betweenness centrality (0.075) - this node is a cross-community bridge._
+- **Are the 5 inferred relationships involving `Engine Core Operations & Verified Asymptotic Complexity (v3.1.2.1, O(N + W log W))` (e.g. with `Library Target bus_core (engine.cpp, storage.cpp)` and `6-Column CSV Import and Validation Audit`) actually correct?**
+  _`Engine Core Operations & Verified Asymptotic Complexity (v3.1.2.1, O(N + W log W))` has 5 INFERRED edges - model-reasoned connections that need verification._
+- **Should `Custom Data Structures & Indices` be split into smaller, more focused modules?**
+  _Cohesion score 0.05 - nodes in this community are weakly interconnected._
