@@ -101,7 +101,7 @@ class Engine {
     std::vector<std::size_t> eligibleTripIndices(const std::string& stationId, const std::string& excludeTrip = "") const;
     bool assignEntry(QueueEntry& entry, const std::string& excludeTrip = "");
     void assignUnassignedWaiting();
-    void processCurrentStop(Trip& trip, bool allowBoarding = true);
+    void processCurrentStop(Trip& trip, bool allowBoarding = true, bool reassignWhenBlocked = true);
     bool applyTripUpdateImmediate(const std::string& id, const Trip& updated, std::string* error = nullptr, bool recordReschedule = true);
     bool applyTripDeleteImmediate(const std::string& id, std::string* error = nullptr, bool returnOnboardToQueue = false, const std::string& returnStation = "");
     bool handleReturnToDepot(const std::string& tripId, const std::string& arrivedStation);
@@ -143,6 +143,8 @@ public:
     ImportResult importCsv(const std::string& csvText);
     std::vector<QueueEntry> waitingAt(const std::string& stationId) const;
     std::vector<Passenger> passengersOn(const std::string& tripId) const;
+    const Trip* findTrip(const std::string& id) const { return tripById(id); }
+    const Person* findPerson(const std::string& id) const { return personById(id); }
     const std::map<std::string, Station>& stations() const { return stations_; }
     const std::vector<Route>& routes() const { return routes_; }
     const std::vector<Bus>& buses() const { return buses_; }

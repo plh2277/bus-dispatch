@@ -97,22 +97,26 @@ def main():
         d = json.loads(req("/api/dashboard"))
         assert len(d["stations"]) == 5 and len(d["routes"]) == 3 and len(d["trips"]) == 5
         assert all(t["capacity"] == 25 for t in d["trips"])
-        assert d["automatic"] is True
+        assert d["automatic"] is False
+        seq0 = d["latestLogSeq"]
+        time.sleep(1.5)
+        p0 = json.loads(req("/api/dashboard"))
+        assert p0["latestLogSeq"] == seq0
+
+        r1 = json.loads(req("/api/autorun", {"enabled": "true"}))
+        assert r1["dashboard"]["automatic"] is True
+        time.sleep(1.5)
+        r2 = json.loads(req("/api/dashboard"))
+        assert r2["latestLogSeq"] > seq0
 
         p1 = json.loads(req("/api/autorun", {"enabled": "false"}))
         assert p1["dashboard"]["automatic"] is False
         seq1 = p1["dashboard"]["latestLogSeq"]
-        time.sleep(2.2)
+        time.sleep(1.5)
         p2 = json.loads(req("/api/dashboard"))
         assert p2["latestLogSeq"] == seq1
 
-        r1 = json.loads(req("/api/autorun", {"enabled": "true"}))
-        assert r1["dashboard"]["automatic"] is True
-        time.sleep(2.2)
-        r2 = json.loads(req("/api/dashboard"))
-        assert r2["latestLogSeq"] > seq1
-
-        reg = json.loads(req("/api/register", {"personId": "RD01", "name": "Test User", "type": "FACULTY", "stationId": "A"}))
+        reg = json.loads(req("/api/register", {"personId": "RD01", "name": "Test User", "type": "FACULTY", "stationId": "A", "destinationStationId": "B"}))
         assert reg["success"]
         can = json.loads(req("/api/cancel", {"personId": "RD01"}))
         assert can["success"]

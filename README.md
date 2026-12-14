@@ -3,7 +3,7 @@
 Hệ thống mô phỏng, quản lý và điều phối xe buýt nội bộ khuôn viên trường đại học theo thời gian thực, xây dựng bằng **C++17 + SQLite 3 + Giao diện Web Split-Canvas Operations Workbench (HTML/CSS/ES Modules)**.
 
 > **Tài liệu hướng dẫn trực quan có ảnh chụp minh họa từng bước (PDF 10 trang — Phiên bản V5):** [HUONG_DAN_SU_DUNG_CAMPUS_BUS.pdf](docs/HUONG_DAN_SU_DUNG_CAMPUS_BUS.pdf)
-> **Bản đồ tri thức kiến trúc mã nguồn (Graphify — 840 nodes, 2.035 edges, 40 cụm):** [GRAPH_REPORT.md](graphify-out/GRAPH_REPORT.md) · [graph.html](graphify-out/graph.html)
+> **Bản đồ tri thức kiến trúc mã nguồn (Graphify — 844 nodes, 2.074 edges, 39 cụm):** [GRAPH_REPORT.md](graphify-out/GRAPH_REPORT.md) · [graph.html](graphify-out/graph.html)
 
 ---
 
@@ -41,7 +41,7 @@ Hệ thống mô phỏng, quản lý và điều phối xe buýt nội bộ khu�
 
 ### 1.4. Kiểm duyệt dữ liệu CSV 6 cột
 - Hỗ trợ nhập tệp CSV gồm 6 cột: `trip_id,bus_id,route_id,school_code,departure_time,free_seats`.
-- Tự động lọc bỏ dòng lỗi (thiếu/thừa cột, trống trường, sai mã trường, sai giờ `25:99`, ghế không nguyên hoặc vượt 25, trùng mã chuyến) **không crash**, xuất bảng kiểm duyệt 3 cột: **Dòng → Nguyên nhân loại bỏ → Dữ liệu gốc trong CSV**.
+- Tự động lọc bỏ dòng lỗi (thiếu/thừa cột, trống trường, sai mã trường, sai giờ `25:99`, ghế không nguyên hoặc vượt 25, trùng mã chuyến) **không crash**, xuất bảng kiểm duyệt 3 cột: **Dòng → Nguyên nhân loại bỏ → Dữ liệu gốc trong CSV** (quy ước: cột `free_seats` được kiểm duyệt trong `[0, capacity]` rồi chuẩn hóa bằng `bus.capacity` trong `addTrip()` để giữ bất biến không sinh khách ảo).
 - Nút **CSV mẫu** tải thẳng tệp chuẩn [data/trips_sample.csv](data/trips_sample.csv) (gồm sẵn **1 dòng đúng `CX-11` + 3 dòng lỗi `CX-14..CX-16`**) để kiểm thử ngay trong 5 giây.
 
 ### 1.5. Lưu trữ SQLite 3 an toàn & Khởi tạo mới mặc định
@@ -171,7 +171,7 @@ g++ -std=c++17 -O2 -Ibackend/include backend/src/engine.cpp backend/src/storage.
 
 ## 7. Kiểm thử tự động
 
-1. **93 bài kiểm thử đơn vị & nghiệp vụ C++ (`test_main` / `CTest`):**
+1. **95 bài kiểm thử đơn vị & nghiệp vụ C++ (`test_main` / `CTest`):**
    ```bash
    ctest --test-dir build/cmake --output-on-failure
    ```
@@ -209,7 +209,7 @@ bus-dispatch/
 │   │   ├── server.cpp               # REST API & phục vụ tệp tĩnh an toàn
 │   │   └── main.cpp                 # CLI (--port, --db, --frontend, --resume), khởi tạo mới mặc định
 │   └── tests/
-│       ├── test_main.cpp            # 93 bài kiểm thử C++ (CTDL, nghiệp vụ, kẹt xe, SQLite WAL)
+│       ├── test_main.cpp            # 95 bài kiểm thử C++ (CTDL, nghiệp vụ, kẹt xe, SQLite WAL)
 │       └── http_smoke.py            # 12 nhóm kiểm thử tích hợp HTTP thời gian thực
 ├── frontend/
 │   ├── DESIGN.md                    # Đặc tả hệ thống màu baoyu-design + chuyển động Animate UI
@@ -233,9 +233,9 @@ bus-dispatch/
 │   ├── TEST_REPORT.md               # Báo cáo kết quả kiểm thử tổng hợp
 │   └── HUONG_DAN_SU_DUNG_CAMPUS_BUS.pdf
 └── graphify-out/
-    ├── GRAPH_REPORT.md              # Báo cáo phân tích đồ thị tri thức (God Nodes, 40 cộng đồng)
+    ├── GRAPH_REPORT.md              # Báo cáo phân tích đồ thị tri thức (God Nodes, 39 cộng đồng)
     ├── graph.html                   # Đồ thị tương tác trực quan mở bằng trình duyệt
-    └── graph.json                   # Dữ liệu đồ thị chuẩn GraphRAG (840 nodes, 2.035 edges)
+    └── graph.json                   # Dữ liệu đồ thị chuẩn GraphRAG (844 nodes, 2.074 edges)
 ```
 
 ## Cập nhật điều phối

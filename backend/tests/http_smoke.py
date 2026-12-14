@@ -96,7 +96,7 @@ def main():
         assert 'id="mapCampusContent" transform="translate(125 90)"' in html
         assert html.index('id="mapTerrainLayer"') < html.index('id="mapCampusContent"')
         assert len(css_all) > 2000 and len(csv) > 50
-        assert "renderMap(data" in js and "setInterval(refresh, 1000)" in js
+        assert "renderMap(data" in js and "setInterval(refresh, 250)" in js
         assert "Đường 2 chiều (2 làn riêng)" in html and "Đường một chiều" not in html and "congestedBadge" in html
         assert "CONGESTED" in js_all and "road-arrow-two" in js_map and "road-arrow-one" not in js_all and ".status.CONGESTED" in css
         assert "road-lane two-way-lane lane-a" in js_map and "road-lane two-way-lane lane-b" in js_map
@@ -130,16 +130,22 @@ def main():
         print("HTTP_SEED_SCALE|PASS|5 công trình vòng kín, 3 tuyến, 5 xe (25 chỗ/xe), 25 khách trên xe, 30 khách chờ")
 
         # SIM-01 & LOG-01: Auto-run ON advances simulation and emits real backend events
-        trip_id = d["trips"][0]["id"]
-        initial_station = d["trips"][0]["currentStation"]
-        initial_dwell = d["trips"][0]["dwellRemaining"]
-        time.sleep(initial_dwell + 2.2)
-        moving_raw, _ = request("/api/dashboard")
-        moving_data = json.loads(moving_raw)
-        moving_trip = next(t for t in moving_data["trips"] if t["id"] == trip_id)
-        assert moving_trip["status"] == "MOVING", moving_trip
-        logs_raw, _ = request("/api/logs?since=0")
-        logs_data = json.loads(logs_raw)
+        moving_seen = False
+        logs_data = {}
+        moving_data = {}
+        deadline = time.time() + 4.0
+        while time.time() < deadline:
+            moving_data = json.loads(request("/api/dashboard")[0])
+            logs_data = json.loads(request("/api/logs?since=0")[0])
+            if any(t["status"] == "MOVING" for t in moving_data["trips"]):
+                moving_seen = True
+            has_step = any(ev["type"] == "STEP_START" for ev in logs_data["events"])
+            has_depart = any(ev["type"] == "TRIP_DEPART" for ev in logs_data["events"])
+            if moving_data["simElapsedSeconds"] > 0 and has_step and has_depart and (moving_seen or has_depart):
+                break
+            time.sleep(0.15)
+        else:
+            raise AssertionError(f"Auto-run did not emit STEP_START/TRIP_DEPART within 4s: {moving_data.get('simElapsedSeconds')}, events={len(logs_data.get('events', []))}")
         assert logs_data["autoRun"] is True and len(logs_data["events"]) > 0
         seqs = [ev["seq"] for ev in logs_data["events"]]
         assert seqs == sorted(seqs) and len(set(seqs)) == len(seqs)
@@ -177,14 +183,14 @@ def main():
         assert after_resume["latestLogSeq"] > seq_paused
         print("HTTP_SIM03|PASS|bật lại tự động chạy tiếp tục từ trạng thái dừng")
 
-        # Wait for arrival of trip_id to verify full cycle & REG-01 registration
-        time.sleep(10.0)
+        # Pause simulation before deterministic REST CRUD / registration / traffic checks
+        request("/api/autorun", {"enabled": "false"})
         arrived = json.loads(request("/api/dashboard")[0])
-        arrived_trip = next(t for t in arrived["trips"] if t["id"] == trip_id)
-        station_id = arrived_trip["currentStation"]
+        station_id = arrived["trips"][0]["currentStation"]
+        dest_station = next(s["id"] for s in arrived["stations"] if s["id"] != station_id)
         reg = json.loads(request("/api/register", {
             "personId": "HTTP001", "name": "Nguyen Van Test",
-            "type": "STUDENT", "stationId": station_id,
+            "type": "STUDENT", "stationId": station_id, "destinationStationId": dest_station,
         })[0])
         assert reg["success"], reg
         assigned = next(

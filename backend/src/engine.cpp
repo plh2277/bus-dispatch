@@ -315,6 +315,9 @@ bool Engine::addTrip(const Trip& t, std::string* error) {
             return false;
         }
     }
+    // Chuan hoa ghe trong bang suc chua thuc te khi chuyen moi chua co hanh khach,
+    // giu bat bien (onboard + freeSeats == bus.capacity) va chan "khach ao" (khoa boi TC73).
+    // Khi nhap CSV, cot free_seats da duoc kiem duyet nam trong [0, bus.capacity].
     Trip copy=t; copy.freeSeats=b->capacity; copy.endTime=resolvedEnd;
     copy.pendingAction=PendingAction::None;
     copy.pendingBusId.clear(); copy.pendingRouteId.clear(); copy.pendingDepartureTime.clear(); copy.pendingEndTime.clear();
@@ -651,11 +654,17 @@ bool Engine::preloadPassenger(const std::string& personId,const std::string& tri
     onboard_.push_back({personId,tripId,destinationStationId});--trip->freeSeats;return true;
 }
 
-// Xu ly tra khach va don khach khi xe den tram hien tai:
-// 1) Tra khach co diem den trung tram hien tai va giai phong ghe: O(P) voi P la so khach tren xe.
-// 2) Sap xep ung vien cho dung chuyen bang LinkedQueue (FIFO: O(W log W)) hoac BinaryHeap (Priority: O(W log W)).
-// 3) Don khach den khi het ghe trong; nguoi bi sot tang 1 bac uu tien (boost toi da 3 -> bac 1) va phan cong chuyen khac.
-void Engine::processCurrentStop(Trip& trip, bool allowBoarding){
+// Xu ly tra khach va don khach khi xe den tram hien tai.
+// Ky hieu: N = waiting_.size(), W = ung vien cho dung chuyen tai tram (W <= N), P = onboard_.size() (toan he thong, P <= T*C),
+// C = bus.capacity, k = khach xuong tai tram (k <= C), L = khach bi sot (L <= W), T = trips_.size(), S = so tram tren tuyen.
+// 1) Tra khach va giai phong ghe: quet onboard_ va erase k lan -> O((k + 1) * P).
+// 2) Loc ung vien tu waiting_: O(N).
+// 3) Sap xep ung vien: FIFO dung LinkedQueue O(W) (khong can sort vi waiting_ tang dan theo registrationSeq); Priority dung BinaryHeap O(W log W).
+// 4) Don khach den khi het ghe: find_if + erase tren waiting_ -> O(min(W, C) * N).
+// 5) Nguoi bi sot tang 1 bac uu tien (boost toi da 3 -> bac 1) va goi assignEntry -> O(N + L * T^2 * S^2).
+// Tong quat: FIFO O((k + 1) * P + N + W + min(W, C) * N + L * T^2 * S^2); Priority thay W bang W log W.
+// Khi C, T, S bi chan (C <= 25, S <= 5): FIFO O(N), Priority O(N + W log W) <= O(N log N).
+void Engine::processCurrentStop(Trip& trip, bool allowBoarding, bool reassignWhenBlocked){
     const Route* route=routeById(trip.routeId);if(!route||route->stops.empty())return;
     const std::string stationId=route->stops.at(trip.currentIndex).stationId;
     int alightedCount=0;
@@ -668,10 +677,12 @@ void Engine::processCurrentStop(Trip& trip, bool allowBoarding){
         if (alightedCount > 0) {
             recordEvent("SEATS_UPDATED","Cập nhật ghế trống "+trip.id+": còn "+std::to_string(trip.freeSeats)+" ghế trống.",trip.id,trip.busId,trip.routeId,stationId,"FREE_"+std::to_string(trip.freeSeats));
         }
-        for (auto& e : waiting_) {
-            if (e.stationId == stationId && e.assignedTripId == trip.id) {
-                e.assignedTripId.clear();
-                assignEntry(e, trip.id);
+        if (reassignWhenBlocked) {
+            for (auto& e : waiting_) {
+                if (e.stationId == stationId && e.assignedTripId == trip.id) {
+                    e.assignedTripId.clear();
+                    assignEntry(e, trip.id);
+                }
             }
         }
         return;
@@ -679,7 +690,7 @@ void Engine::processCurrentStop(Trip& trip, bool allowBoarding){
     std::vector<QueueEntry> candidates;
     for(const auto& e:waiting_)if(e.stationId==stationId&&e.assignedTripId==trip.id)candidates.push_back(e);
     if(queueMode_==QueueMode::FIFO){
-        std::sort(candidates.begin(),candidates.end(),[](const auto&a,const auto&b){return a.registrationSeq<b.registrationSeq;});
+        // waiting_ luon tang dan nghiem ngat theo registrationSeq (them cuoi bang push_back va erase giu thu tu) -> khong can std::sort.
         LinkedQueue<QueueEntry> fifo;for(const auto& entry:candidates)fifo.push(entry);candidates.clear();QueueEntry item;while(fifo.pop(item))candidates.push_back(item);
     } else {
         BinaryHeap<QueueEntry,QueueBefore> heap;for(const auto&e:candidates)heap.push(e);candidates.clear();QueueEntry item;while(heap.pop(item))candidates.push_back(item);
@@ -807,7 +818,8 @@ bool Engine::arriveAtNextStation(const std::string& tripId,std::string* error){T
     if(returnedToDepot){
         ++t->completedLaps;
         recordEvent("LAP_COMPLETED","Xe "+t->id+" hoàn thành vòng #"+std::to_string(t->completedLaps)+" tại trạm "+st+".",t->id,t->busId,t->routeId,st,"LAP_DONE");
-        processCurrentStop(*t, false);
+        // Tra khach truoc khi kiem tra ve ben nhung giu nguyen danh sach khach cho chuyen nay truoc khi handleReturnToDepot quyet dinh.
+        processCurrentStop(*t, false, false);
         if(handleReturnToDepot(tripId, st)) return true;
         t = tripById(tripId);
         if(!t || !t->started) return true;
@@ -816,13 +828,15 @@ bool Engine::arriveAtNextStation(const std::string& tripId,std::string* error){T
     const std::uint64_t endSec=static_cast<std::uint64_t>(departureSeconds(t->endTime.empty()?defaultEndTime(t->departureTime):t->endTime));
     const bool allowBoarding=(t->pendingAction!=PendingAction::Delete && clockSec<endSec);
     if(returnedToDepot){
-        if(allowBoarding) processCurrentStop(*t, true);
+        processCurrentStop(*t, allowBoarding, true);
     }else{
         processCurrentStop(*t, allowBoarding);
     }
     t->status=TripStatus::Stopped;
     std::uniform_int_distribution<int> dwell(2,18);t->lastDwellSeconds=dwell(rng_);t->dwellRemaining=t->lastDwellSeconds;assignUnassignedWaiting();
-    recordEvent("TRIP_STOPPED","Xe "+t->id+" chuyển trạng thái dừng ("+std::to_string(t->lastDwellSeconds)+"s) tại trạm "+st+".",t->id,t->busId,t->routeId,st,"STOPPED");
+    const Route* stopRoute=routeById(t->routeId);
+    const std::string stopStation=(stopRoute&&t->currentIndex<stopRoute->stops.size())?stopRoute->stops.at(t->currentIndex).stationId:st;
+    recordEvent("TRIP_STOPPED","Xe "+t->id+" chuyển trạng thái dừng ("+std::to_string(t->lastDwellSeconds)+"s) tại trạm "+stopStation+".",t->id,t->busId,t->routeId,stopStation,"STOPPED");
     return true;
 }
 void Engine::tickSeconds(int seconds, bool reportStep){if(seconds<=0)return;
@@ -889,7 +903,7 @@ void Engine::tickSeconds(int seconds, bool reportStep){if(seconds<=0)return;
                 if(returnedToDepot){
                     ++t.completedLaps;
                     recordEvent("LAP_COMPLETED","Xe "+t.id+" hoàn thành vòng #"+std::to_string(t.completedLaps)+" tại trạm "+arrivedStation+".",t.id,t.busId,t.routeId,arrivedStation,"LAP_DONE");
-                    processCurrentStop(t, false);
+                    processCurrentStop(t, false, false);
                     if(handleReturnToDepot(tripId, arrivedStation)){
                         ++statusChanges;
                         continue; // Trip deleted at index ti; do not increment ti!
@@ -902,11 +916,13 @@ void Engine::tickSeconds(int seconds, bool reportStep){if(seconds<=0)return;
                     }
                     const std::uint64_t endSec=static_cast<std::uint64_t>(departureSeconds(updatedTrip->endTime.empty()?defaultEndTime(updatedTrip->departureTime):updatedTrip->endTime));
                     const bool allowBoarding=(updatedTrip->pendingAction!=PendingAction::Delete && clockSec<endSec);
-                    if(allowBoarding) processCurrentStop(*updatedTrip, true);
+                    processCurrentStop(*updatedTrip, allowBoarding, true);
                     updatedTrip->status=TripStatus::Stopped;
                     ++statusChanges;
                     std::uniform_int_distribution<int>dwell(2,18);updatedTrip->lastDwellSeconds=dwell(rng_);updatedTrip->dwellRemaining=updatedTrip->lastDwellSeconds;
-                    recordEvent("TRIP_STOPPED","Xe "+updatedTrip->id+" dừng đón khách "+std::to_string(updatedTrip->lastDwellSeconds)+"s tại trạm "+arrivedStation+".",updatedTrip->id,updatedTrip->busId,updatedTrip->routeId,arrivedStation,"STOPPED");
+                    const Route* stopRoute=routeById(updatedTrip->routeId);
+                    const std::string stopStation=(stopRoute&&updatedTrip->currentIndex<stopRoute->stops.size())?stopRoute->stops.at(updatedTrip->currentIndex).stationId:arrivedStation;
+                    recordEvent("TRIP_STOPPED","Xe "+updatedTrip->id+" dừng đón khách "+std::to_string(updatedTrip->lastDwellSeconds)+"s tại trạm "+stopStation+".",updatedTrip->id,updatedTrip->busId,updatedTrip->routeId,stopStation,"STOPPED");
                 }else{
                     const std::uint64_t endSec=static_cast<std::uint64_t>(departureSeconds(t.endTime.empty()?defaultEndTime(t.departureTime):t.endTime));
                     const bool allowBoarding=(t.pendingAction!=PendingAction::Delete && clockSec<endSec);
@@ -963,8 +979,11 @@ int Engine::activeJamSecondsAt(const std::string& stationId)const{
     return remaining;
 }
 // Tinh ETA (phut) tu vi tri hien tai cua chuyen den stationId doc theo CircularLinkedList.
-// Cong don thoi gian con lai tren doan hien tai + thoi gian chay tung chang + do tre ket xe (delayByStop / activeJam).
-// Do phuc tap: O(S) voi S la so tram tren tuyen (tra cuu trip/route O(1) qua ChainedHashMap).
+// Khoi tao bang dwellRemaining (Stopped/Arrived) hoac max(0, departureTime - clockSec) (Scheduled) hoac secondsToNextStop (Moving/Congested),
+// sau do cong don thoi gian chay tung chang va do tre ket xe max(delayByStop, activeJamSecondsAt).
+// Do phuc tap thuc te: O(T * S^2) voi T = trips_.size(), S = so tram tren tuyen
+// (indexOf O(S); vong lap <= S buoc goi stops.at() O(S) va activeJamSecondsAt() duyet T chuyen x stops.at() O(S) = O(T * S)).
+// Khi S bi chan (S <= 5): O(T). (Tra cuu trip/route O(1) trung binh qua ChainedHashMap).
 int Engine::etaMinutes(const std::string& tripId,const std::string& stationId)const{
     const Trip*t=tripById(tripId);if(!t)return -1;const Route*r=routeById(t->routeId);if(!r)return -1;
     int target=r->stops.indexOf([&](const Stop&s){return s.stationId==stationId;});if(target<0)return -1;
@@ -1015,7 +1034,8 @@ int Engine::etaMinutes(const std::string& tripId,const std::string& stationId)co
 // - Cap nhat ETA cho MOI chuyen co tuyen di qua tram su co trong vong hien tai (tru xe dang dung/vua roi khoi tram do).
 // - Xe dang chay tren doan truc tiep di vao tram su co bi cong tre ngay va chuyen trang thai CONGESTED.
 // - Luu lai ban ghi TrafficEvent (thoi diem, tram, so phut cham, danh sach chuyen anh huong) de luu SQLite & Nhat ky su co.
-// Do phuc tap: O(T * S) voi T la so chuyen va S la so tram moi tuyen.
+// Do phuc tap thuc te: O(T^2 * S^2) voi T = trips_.size(), S = so tram moi tuyen
+// (duyet T chuyen; moi chuyen goi indexOf O(S) va etaMinutes O(T * S^2); khi S bi chan S <= 5: O(T^2)).
 std::vector<EtaResult> Engine::reportTraffic(const std::string& stationId,int delayMinutes,std::string* error){
     if(!stations_.count(stationId)||delayMinutes<=0){if(error)*error="Trạm không tồn tại hoặc số phút chậm không hợp lệ.";return {};}
     activeStationJamSeconds_[stationId]=activeJamSecondsAt(stationId)+delayMinutes*60;
@@ -1066,8 +1086,11 @@ std::vector<EtaResult> Engine::reportTraffic(const std::string& stationId,int de
 }
 
 // Doc va kiem duyet file CSV 6 cot (trip_id,bus_id,route_id,school_code,departure_time,free_seats).
-// Kiem tra tung dong: du cot, khong trong, ma truong, dinh dang gio, ma xe/tuyen ton tai, ghe hop le, khong trung ma chuyen.
-// Dong loi duoc bo qua va ghi nhan vao importErrors_ (khong crash). Do phuc tap: O(L) voi L la so dong CSV.
+// Kiem tra tung dong: du cot, khong trong, ma truong DHQG-HCM, dinh dang gio, ma xe/tuyen ton tai, ghe hop le [0, capacity], khong trung ma chuyen;
+// addTrip() chuan hoa freeSeats ve bus.capacity de giu bat bien khong sinh khach ao (TC73).
+// Dong loi duoc bo qua va ghi nhan vao importErrors_ (khong crash).
+// Do phuc tap thuc te: O(L_csv * (T + N + U * T^2 * S^2)) voi L_csv la so dong CSV va U <= N la so khach cho chua gan chuyen
+// (moi dong hop le goi addTrip() duyet trips_ O(T) va assignUnassignedWaiting() ton O(N + U * T^2 * S^2)).
 ImportResult Engine::importCsv(const std::string& csvText){
     ImportResult result;
     std::istringstream in(csvText);
@@ -1119,8 +1142,8 @@ ImportResult Engine::importCsv(const std::string& csvText){
     return result;
 }
 std::vector<QueueEntry> Engine::waitingAt(const std::string& stationId)const{std::vector<QueueEntry> v;for(const auto&e:waiting_)if(e.stationId==stationId)v.push_back(e);
-    if(queueMode_==QueueMode::FIFO)std::sort(v.begin(),v.end(),[](const auto&a,const auto&b){return a.registrationSeq<b.registrationSeq;});
-    else std::sort(v.begin(),v.end(),[](const auto&a,const auto&b){int pa=std::max(1,a.basePriority-a.boost),pb=std::max(1,b.basePriority-b.boost);return pa!=pb?pa<pb:a.registrationSeq<b.registrationSeq;});
+    // waiting_ luon tang dan nghiem ngat theo registrationSeq -> FIFO da dung thu tu, chi can sort cho Priority.
+    if(queueMode_==QueueMode::Priority)std::sort(v.begin(),v.end(),[](const auto&a,const auto&b){int pa=std::max(1,a.basePriority-a.boost),pb=std::max(1,b.basePriority-b.boost);return pa!=pb?pa<pb:a.registrationSeq<b.registrationSeq;});
     return v;}
 std::vector<Passenger> Engine::passengersOn(const std::string& tripId)const{std::vector<Passenger> v;for(const auto&p:onboard_)if(p.tripId==tripId)v.push_back(p);return v;}
 std::string toString(TripStatus s){switch(s){case TripStatus::Scheduled:return"SCHEDULED";case TripStatus::Moving:return"MOVING";case TripStatus::Arrived:return"ARRIVED";case TripStatus::Stopped:return"STOPPED";case TripStatus::Congested:return"CONGESTED";}return"UNKNOWN";}

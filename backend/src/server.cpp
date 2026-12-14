@@ -88,15 +88,15 @@ int HttpServer::run(){
                 else out=response(200,path.find(".css")!=std::string::npos?"text/css":path.find(".js")!=std::string::npos?"application/javascript":"text/html",data);
             }
             else if(method=="POST"){
-                std::string err;bool ok=false;std::string message="Thao tác thất bại.";std::string extraJson;
+                std::string err;bool ok=false;bool alreadySaved=false;std::string message="Thao tác thất bại.";std::string extraJson;
                 if(path=="/api/scenario"){
                     Engine next;
                     if(seedDemoData(next,&err,field(form,"scenario")) && SqliteStore::save(next,dbPath_,&err)){
-                        engine_=std::move(next);speed=20;pendingSeconds=0;lastTick=lastSummary=std::chrono::steady_clock::now();ok=true;message="Đã nạp kịch bản; mô phỏng đang tạm dừng.";
+                        engine_=std::move(next);speed=20;pendingSeconds=0;lastTick=lastSummary=std::chrono::steady_clock::now();ok=true;alreadySaved=true;message="Đã nạp kịch bản; mô phỏng đang tạm dừng.";
                     }else message=err;
                 }else if(path=="/api/register"){
                     Person p;p.id=field(form,"personId");p.name=field(form,"name");p.type=parsePersonType(field(form,"type"));p.disabled=p.type==PersonType::DisabledStudent;p.finalYear=p.type==PersonType::FinalYearStudent;
-                    auto existing=std::find_if(engine_.people().begin(),engine_.people().end(),[&](const Person&x){return x.id==p.id;});if(existing==engine_.people().end())ok=engine_.addPerson(p,&err);else ok=true;
+                    if(!engine_.findPerson(p.id))ok=engine_.addPerson(p,&err);else ok=true;
                     if(ok) {if(field(form,"destinationStationId").empty()){ok=false;err="Hãy chọn điểm đến.";}else ok=engine_.registerWaiting(p.id,field(form,"stationId"),&err,field(form,"destinationStationId"));}
                     message=ok?"Đã đăng ký chờ xe và phân công nếu có chuyến phù hợp.":err;
                 }else if(path=="/api/trip/create"){
@@ -105,12 +105,11 @@ int HttpServer::run(){
                     const std::string tid=field(form,"tripId");
                     bool hadStarted=false;
                     const std::size_t prevOnboard=engine_.passengersOn(tid).size();
-                    for(const auto& existing:engine_.trips()) if(existing.id==tid){hadStarted=existing.started;break;}
+                    if(const Trip* existing=engine_.findTrip(tid)) hadStarted=existing->started;
                     Trip t;t.busId=field(form,"busId");t.routeId=field(form,"routeId");t.departureTime=field(form,"departureTime");t.endTime=field(form,"endTime");t.freeSeats=intField(form,"freeSeats");
                     ok=engine_.updateTrip(tid,t,&err);
                     if(ok){
-                        const Trip* after=nullptr;
-                        for(const auto& existing:engine_.trips()) if(existing.id==tid){after=&existing;break;}
+                        const Trip* after=engine_.findTrip(tid);
                         if(after && after->pendingAction==PendingAction::Update){
                             extraJson=",\"deferred\":true";
                             message="Thay đổi chuyến "+tid+" (xe "+after->pendingBusId+", tuyến "+after->pendingRouteId+", "+after->pendingDepartureTime+"–"+after->pendingEndTime+") sẽ được áp dụng khi xe về bến.";
@@ -128,8 +127,7 @@ int HttpServer::run(){
                     const std::string tid=field(form,"tripId");
                     ok=engine_.deleteTrip(tid,&err);
                     if(ok){
-                        const Trip* after=nullptr;
-                        for(const auto& existing:engine_.trips()) if(existing.id==tid){after=&existing;break;}
+                        const Trip* after=engine_.findTrip(tid);
                         if(after && after->pendingAction==PendingAction::Delete){
                             extraJson=",\"deferred\":true";
                             message="Yêu cầu xóa chuyến "+tid+" sẽ được áp dụng khi xe về bến.";
@@ -146,9 +144,9 @@ int HttpServer::run(){
                 }else if(path=="/api/mode"){std::string mode=field(form,"mode");engine_.setQueueMode(mode=="FIFO"?QueueMode::FIFO:QueueMode::Priority);ok=true;message="Đã đổi chế độ hàng đợi thành "+toString(engine_.queueMode())+".";
                 }else if(path=="/api/cancel"){ok=engine_.cancelWaiting(field(form,"personId"));message=ok?"Đã hủy đăng ký chờ.":"Không tìm thấy đăng ký chờ.";
                 }else if(path=="/api/import") {auto r=engine_.importCsv(field(form,"csv"));if(engine_.autoRun())engine_.startAllScheduledTrips();ok=true;message="Đã nhập "+std::to_string(r.imported)+" chuyến; bỏ qua "+std::to_string(r.skipped)+" dòng lỗi.";message+=engine_.autoRun()?" Xe hợp lệ khởi hành theo lịch.":" Chuyến mới chờ khởi hành.";if(r.imported==0)message+=" Không có dòng hợp lệ.";std::ostringstream rep;rep<<",\"importReport\":{\"imported\":"<<r.imported<<",\"skipped\":"<<r.skipped<<",\"errors\":[";for(std::size_t i=0;i<r.errors.size();++i){if(i)rep<<",";rep<<"{\"line\":"<<r.errors[i].line<<",\"raw\":\""<<json(r.errors[i].raw)<<"\",\"reason\":\""<<json(r.errors[i].reason)<<"\"}";}rep<<"]}";extraJson=rep.str();
-                }else if(path=="/api/save"){ok=SqliteStore::save(engine_,dbPath_,&err);message=ok?"Đã lưu dữ liệu SQLite.":err;
+                }else if(path=="/api/save"){ok=SqliteStore::save(engine_,dbPath_,&err);alreadySaved=ok;message=ok?"Đã lưu dữ liệu SQLite.":err;
                 }
-                if(ok){std::string saveErr;if(!SqliteStore::save(engine_,dbPath_,&saveErr)){ok=false;message+=" Tuy nhiên lưu SQLite thất bại: "+saveErr;}}
+                if(ok && !alreadySaved){std::string saveErr;if(!SqliteStore::save(engine_,dbPath_,&saveErr)){ok=false;message+=" Tuy nhiên lưu SQLite thất bại: "+saveErr;}}
                 out=response(ok?200:400,"application/json",std::string("{\"success\":")+(ok?"true":"false")+",\"message\":\""+json(message)+"\""+extraJson+",\"dashboard\":"+engine_.dashboardJson()+"}");
             }else{code=404;out=response(404,"application/json","{\"error\":\"Not found\"}");}
             if(out.empty())out=response(500,"text/plain","Internal error");
